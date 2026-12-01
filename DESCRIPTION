@@ -1,6 +1,6 @@
 Package: RBiologer
 Title: Connect to online Biologer API, download and analyse data
-Version: 0.0.0.9000
+Version: 0.0.0.9100
 Authors@R: c(
     person("Miloš", "Popović", email = "mpopovic@pmf.ni.ac.rs", role = c("aut", "cre")),
     person("Tomislav", "Gojak", email = "tomislav.gojak@hhdhyla.hr", role = "aut")

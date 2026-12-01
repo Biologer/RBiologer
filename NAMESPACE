@@ -22,6 +22,7 @@ export(get_references)
 export(get_taxon_by_id)
 export(get_type_of_record)
 export(open_data)
+export(open_timed_counts)
 export(plot.biologer)
 export(plot.hr)
 export(plot.polygon)
@@ -63,6 +64,7 @@ importFrom(sf,
   st_drop_geometry,
   st_geometry,
   st_join,
+  st_read,
   st_sf,
   st_transform,
   st_within,

@@ -10,32 +10,42 @@ species_within_polygon(
   phylum = NULL,
   class = NULL,
   order = NULL,
-  country = "all",
+  country = NULL,
   area_buffer = 0,
-  region_buffer = 10000,
+  region_buffer = 0,
   auto.download = TRUE,
   verbose = TRUE,
   get_gbif = FALSE
 )
 }
 \arguments{
-\item{polygon}{An sf or terra spatial object defining the area of interest.}
+\item{polygon}{An sf or terra spatial object defining the area of interest
+or a path to a spatial file (GPKG, SHP, KML, etc.).}
 
 \item{kingdom}{Return only the data from given kingdom.}
 
-\item{phylum}{Return only the data from given phylum}
+\item{phylum}{Return only the data from given phylum.}
 
-\item{class}{Return only the data from given class}
+\item{class}{Return only the data from given class.}
 
-\item{order}{Return only the data from given order}
+\item{order}{Return only the data from given order.}
 
-\item{area_buffer}{Numeric. Buffer distance in meters (default 50).}
+\item{country}{Country selection is crucial for extracting legal framework
+for the study area and other country specific parameters. Valid values are
+"rs", "hr", "ba", and "me".}
 
-\item{region_buffer}{Numeric. Buffer distance in meters (default 10,000).}
+\item{area_buffer}{Numeric. Buffer distance in meters – +
+these species will be included as present within the study area.}
+
+\item{region_buffer}{Numeric. Buffer distance in meters – these species
+will not be included within the study area, but will be listed in the output.}
 
 \item{auto.download}{Logical. Automatically download new data?}
 
 \item{verbose}{Logical. Print progress messages?}
+
+\item{get_gbif}{Logical. Allows the function to download data from GBIF
+along with Biologer datasets.}
 }
 \value{
 A summary data frame/table.

@@ -44,6 +44,14 @@ TAXA_COLUMNS <- c(
   "translations", "stages", "synonyms"
 )
 
+TIMED_COUNTS_COLUMNS <- c(
+  "id", "year", "month", "day", "start_time", "end_time", "count_duration",
+  "cloud_cover", "atmospheric_pressure", "humidity", "temperature",
+  "wind_direction", "wind_speed", "habitat", "comments", "area",
+  "route_length", "geometry", "latitude", "longitude",
+  "view_group.id", "view_group.name"
+)
+
 DWC_COLUMN_ORDER <- c(
   "occurrenceID", "taxonID", "kingdom", "subkingdom", "infrakingdom", "phylum",
   "subphylum", "class", "subclass", "order", "suborder", "infraorder",
@@ -62,6 +70,32 @@ DWC_COLUMN_ORDER <- c(
   "occurrenceDetails", "verbatimEventDate", "verbatimLocality", "verbatimElevation",
   "verbatimCoordinates", "verbatimIdentification", "identificationVerificationStatus",
   "verbatimLabel", "bibliographicCitation"
+)
+
+TIMED_COUNTS_DWC_ORDER <- c(
+  # Timed count session metadata
+  "timedCountID", "server", "year", "month", "day",
+  "eventDate", "startTime", "endTime", "countDuration",
+  "decimalLatitudeTC", "decimalLongitudeTC", "geometry",
+  "area", "routeLength", "habitat",
+  "cloudCover", "atmosphericPressure", "humidity", "temperature",
+  "windDirection", "windSpeed", "occurrenceRemarks",
+  "viewGroupID", "viewGroupName",
+  "dcterms:rightsHolder", "dcterms:accessRights", "dcterms:license",
+  # Associated observation & Darwin Core fields
+  "occurrenceID", "taxonID", "scientificName", "acceptedNameUsage",
+  "verbatimScientificName", "scientificNameAuthorship", "taxonRank",
+  "taxonomicStatus", "vernacularName",
+  "kingdom", "subkingdom", "infrakingdom", "phylum", "subphylum",
+  "class", "subclass", "order", "suborder", "infraorder",
+  "superfamily", "family", "subfamily", "tribe", "subtribe",
+  "genus", "specificEpithet", "infraspecificEpithet",
+  "basisOfRecord", "dcterms:type", "typeOfRecord",
+  "recordedBy", "recordedByID", "identifiedBy", "identifiedByID", "dateIdentified",
+  "previousIdentifications", "modified",
+  "decimalLatitude", "decimalLongitude", "coordinateUncertaintyInMeters",
+  "locality", "habitatObs", "minimumElevationInMeters", "maximumElevationInMeters",
+  "eventTime", "lifeStage", "sex", "individualCount", "associatedMedia"
 )
 
 atlas_code_map <- c(
