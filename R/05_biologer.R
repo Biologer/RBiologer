@@ -61,7 +61,8 @@ points_in_polygon <- function(polygon = NULL, data = NULL, verbose = FALSE) {
     points_data <- st_as_sf(
       data,
       coords = c("decimalLongitude", "decimalLatitude"),
-      crs = 4326
+      crs = 4326,
+      remove = FALSE
     )
   }
 
