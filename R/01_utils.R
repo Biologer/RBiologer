@@ -1,7 +1,4 @@
-#' @import jsonlite
-#' @import data.table
-#' @import curl
-#' @import sf
+
 #' @importFrom sf st_as_sf st_join
 NULL
 
@@ -64,7 +61,7 @@ get_storage_path <- function(package = "RBiologer") {
     dir.create(storage_path, recursive = TRUE)
   }
 
-  return(storage_path)
+  storage_path
 }
 
 #' Internal helper function to retrieve multiple environment variables based on a prefix
@@ -308,5 +305,46 @@ sf_points_to_dt <- function(data, target_crs = 4326) {
   # Set column order
   data.table::setcolorder(dt, DWC_COLUMN_ORDER)
 
-  return(dt)
+  dt
+}
+
+#' @title Parses ISO timestanp and extracts hours and minutes
+#' @description
+#' Takes the timestamp given in ISO code (i.e. '2026-12-05T13:03:00.000000Z') and returns
+#' the time in HH:MM format (i.e. '14:03') according to the selected time zone.
+#' @keywords internal
+extract_local_time_in_hhmm <- function(x, tz = "Europe/Belgrade") {
+  out <- rep(NA_character_, length(x))
+  if (length(x) == 0L) return(out)
+
+  x_chr <- trimws(as.character(x))
+  valid <- !is.na(x_chr) & nzchar(x_chr)
+  if (!any(valid)) return(out)
+
+  vals <- x_chr[valid]
+
+  # Strip fractional seconds and trailing 'Z' / '+00:00' / '+00'
+  cleaned <- sub("(?:\\.[0-9]+)?(?:Z|[+-]00:?00?)$", "", vals, perl = TRUE)
+  dt_str <- sub("T", " ", cleaned, fixed = TRUE)
+
+  parsed <- as.POSIXct(dt_str, format = "%Y-%m-%d %H:%M:%S", tz = "UTC")
+
+  # Fallback if HH:MM without seconds
+  no_sec <- is.na(parsed)
+  if (any(no_sec)) {
+    parsed[no_sec] <- as.POSIXct(dt_str[no_sec], format = "%Y-%m-%d %H:%M", tz = "UTC")
+  }
+
+  ok <- !is.na(parsed)
+  if (any(ok)) {
+    out[valid][ok] <- format(parsed[ok], tz = tz, format = "%H:%M")
+  }
+
+  # Only fall back to substr(1, 5) when input actually looks like HH:MM or HH:MM:SS
+  time_only <- valid & is.na(out) & grepl("^[0-2][0-9]:[0-5][0-9]", x_chr)
+  if (any(time_only)) {
+    out[time_only] <- substr(x_chr[time_only], 1, 5)
+  }
+
+  out
 }

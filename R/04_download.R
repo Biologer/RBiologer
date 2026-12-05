@@ -387,7 +387,6 @@ create_stage_map <- function(taxa_df) {
 #' @param stage_id_map Named character vector where names are the numeric IDs (character
 #'        type) and values are the stage names.
 #' @return The modified data.table (returned by reference and invisibly).
-#' @import data.table
 map_stages_to_lifestage <- function(data, stage_id_map) {
   # 1. Map IDs to Names
   if (!("stage_id" %in% names(data))) {
@@ -463,7 +462,7 @@ display_progress <- function(records_fetched, total_records) {
 #' @param columns_to_keep Select columns to keep in the final dataset. Server
 #' returns many columns, which are not required for RBiologer to work.
 #' @keywords internal
-#' @import data.table
+#' @importFrom data.table :=
 #' @export
 get_data_from_api <- function(api_url,
                               token,
@@ -811,7 +810,7 @@ get_biologer_data <- function(verbose = TRUE) {
 #' }
 #' @references Requires the \code{data.table} package.
 #' @seealso \code{\link{get_biologer_data}}, \code{\link{biologer_login}}
-#' @import data.table
+#' @importFrom data.table := fifelse merge.data.table
 #' @export
 open_data <- function(auto.download = TRUE, verbose = TRUE) {
   # Get new data from the servers
@@ -1241,7 +1240,7 @@ prepare_taxa_data <- function(taxa_file, server_key, locale = "en", verbose = TR
 #' @param verbose Logical. Print progress messages?
 #' @return A \code{data.table} containing all consolidated timed count sessions
 #'   across active servers, or an empty \code{data.table} if no files exist.
-#' @import data.table
+#' @importFrom data.table := fifelse merge.data.table
 #' @export
 open_timed_counts <- function(auto.download = TRUE, verbose = TRUE) {
   if (isTRUE(auto.download)) {
@@ -1366,21 +1365,27 @@ open_timed_counts <- function(auto.download = TRUE, verbose = TRUE) {
 
   final_timed <- data.table::rbindlist(all_timed_counts, fill = TRUE)
 
-  # Build ISO 8601 eventDate from year/month/day
-  final_timed[, eventDate := data.table::fifelse(
-    !is.na(year) & !is.na(month) & !is.na(day),
-    sprintf("%04d-%02d-%02d", as.integer(year), as.integer(month), as.integer(day)),
-    data.table::fifelse(
-      !is.na(year) & !is.na(month),
-      sprintf("%04d-%02d", as.integer(year), as.integer(month)),
-      as.character(year)
-    )
+  # Fix timestamps
+  final_timed[, `:=`(
+    eventDate = data.table::fifelse(
+      !is.na(year) & !is.na(month) & !is.na(day),
+      sprintf("%04d-%02d-%02d", as.integer(year), as.integer(month), as.integer(day)),
+      data.table::fifelse(
+        !is.na(year) & !is.na(month),
+        sprintf("%04d-%02d", as.integer(year), as.integer(month)),
+        as.character(year)
+      )
+    ),
+    startTime = extract_local_time_in_hhmm(start_time, tz = "Europe/Belgrade"),
+    endTime   = extract_local_time_in_hhmm(end_time, tz = "Europe/Belgrade"),
+    start_time = NULL,
+    end_time   = NULL
   )]
 
   # Rename raw API columns to match package Darwin Core / camelCase conventions
   old_names <- c(
     # Timed count session fields
-    "id", "start_time", "end_time", "count_duration",
+    "id", "count_duration",
     "route_length", "cloud_cover", "atmospheric_pressure",
     "wind_direction", "wind_speed", "comments",
     "view_group.id", "view_group.name", "habitat.timed_count",
@@ -1393,7 +1398,7 @@ open_timed_counts <- function(auto.download = TRUE, verbose = TRUE) {
 
   new_names <- c(
     # Timed count session fields
-    "timedCountID", "startTime", "endTime", "countDuration",
+    "timedCountID", "countDuration",
     "routeLength", "cloudCover", "atmosphericPressure",
     "windDirection", "windSpeed", "occurrenceRemarks",
     "viewGroupID", "viewGroupName", "habitat",
@@ -1567,7 +1572,7 @@ get_parent_taxa <- function(data_table) {
 #'
 #' @param dt data.table object containing 'year', 'month', 'day', and 'time' columns.
 #' @return The modified data.table (returned invisibly).
-#' @import data.table
+#' @importFrom data.table := fifelse
 process_biologer_dates_to_utc <- function(dt) {
   # --- 1. Initial Setup and Cleaning ---
   # Add missing date columns (year, month, day, time) if they don't exist

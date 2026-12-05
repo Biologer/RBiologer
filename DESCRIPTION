@@ -13,14 +13,14 @@ License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Depends: 
-  data.table,
-  jsonlite,
-  curl
 Imports:
   sf,
   terra,
   giscoR,
   rgbif,
-  stringi
+  stringi,
+  data.table,
+  jsonlite,
+  curl
 Suggests:
 Config/roxygen2/version: 8.1.0

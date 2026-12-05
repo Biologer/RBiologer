@@ -4,7 +4,7 @@
 \alias{plot.zupanije}
 \title{Plot Biologer Observations for Specific Zupanije}
 \usage{
-plot.zupanije(
+\method{plot}{zupanije}(
   fill = "taxon.name",
   shape = NULL,
   zupanija,

@@ -4,7 +4,7 @@
 \alias{plot.biologer}
 \title{Plot Biologer Observations on a Map}
 \usage{
-plot.biologer(
+\method{plot}{biologer}(
   fill = "taxon.name",
   shape = NULL,
   layer = "rh",

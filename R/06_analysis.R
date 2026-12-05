@@ -21,10 +21,7 @@
 #' @return A summary data frame/table.
 #' @export
 #'
-#' @import sf
-#' @import terra
-#' @import giscoR
-#' @import rgbif
+#' @importFrom data.table as.data.table
 species_within_polygon <- function(polygon = NULL,
                                    kingdom = NULL,
                                    phylum = NULL,

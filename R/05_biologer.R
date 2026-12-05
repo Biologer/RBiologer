@@ -152,7 +152,7 @@ points_in_polygon <- function(polygon = NULL, data = NULL, verbose = FALSE) {
 #'          If the embargo is ongoing, the records are permanently removed.
 #' }
 #'
-#' @import data.table
+#' @importFrom data.table := fifelse
 #' @export
 #'
 #' @examples
