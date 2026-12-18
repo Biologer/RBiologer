@@ -468,6 +468,7 @@ display_progress <- function(records_fetched, total_records) {
 #' @param columns_to_keep Select columns to keep in the final dataset. Server
 #' returns many columns, which are not required for RBiologer to work.
 #' @keywords internal
+#' @importFrom data.table :=
 #' @export
 get_data_from_api <- function(api_url,
                               token,
@@ -766,6 +767,21 @@ get_biologer_data <- function(verbose = TRUE) {
       columns_to_keep = TAXA_COLUMNS,
       verbose = verbose
     )
+
+    # ========================================================
+    # 4. Downloading Timed Counts
+    # ========================================================
+
+    if (verbose == TRUE) {
+      message(paste0("* Step 4 [", server_display, "]: Downloading Time Count data."))
+    }
+    get_data_from_api(
+      api_url = paste0(server_url, "/timed-count-observations"),
+      token = server_token,
+      filename = file.path(storage_path, paste0("biologer_timed_counts", file_suffix)),
+      columns_to_keep = TIMED_COUNTS_COLUMNS,
+      verbose = verbose
+    )
   }
 
   if (verbose == TRUE) {
@@ -802,6 +818,7 @@ get_biologer_data <- function(verbose = TRUE) {
 #' }
 #' @references Requires the \code{data.table} package.
 #' @seealso \code{\link{get_biologer_data}}, \code{\link{biologer_login}}
+#' @importFrom data.table := fifelse merge.data.table
 #' @export
 open_data <- function(auto.download = TRUE, verbose = TRUE) {
   # Get new data from the servers
@@ -843,129 +860,32 @@ open_data <- function(auto.download = TRUE, verbose = TRUE) {
     # ========================================================
     # 1. Load and update Taxonomic data
     # ========================================================
-    if (!file.exists(taxa_file)) {
-      message(paste0("  - Skipping ", server_display,
-                     ": Taxonomic file is missing, use get_biologer_data()"))
-      next
-    }
-    taxa_df <- data.table::fread(taxa_file, stringsAsFactors = FALSE, fill = TRUE)
-    taxa_df[rank == "speciescomplex", rank := "species complex"] # Fix wrong naming
-    taxa_df <- get_parent_taxa(taxa_df)
-    taxa_df[, taxonomicStatus := data.table::fifelse(
-      rank == "species complex",
-      "unaccepted",
-      "accepted"
-    )]
-    if ("translations" %in% names(taxa_df)) {
-      locale_code <- "en"
-      pattern <- paste0("^.*(?:\\||^)", locale_code, "=(.*?)(?:\\||$).*$")
-      taxa_df[, vernacularName := sub(pattern, "\\1", translations, perl = TRUE)]
-      taxa_df[vernacularName == translations | is.na(translations), vernacularName := NA_character_]
-      taxa_df[vernacularName == "", vernacularName := NA_character_]
-    } else {
-      taxa_df$vernacularName <- NA_character_
-    }
-    stage_id_map <- create_stage_map(taxa_df)
-    if (verbose && length(stage_id_map) > 0) {
-      message(paste0("  - Stage map created with ", length(stage_id_map), " unique entries."))
-    }
+
+    taxa_prepared <- prepare_taxa_data(
+      taxa_file = taxa_file,
+      server_key = server_key,
+      locale = "en",
+      verbose = verbose
+    )
+    if (is.null(taxa_prepared)) next
+
+    taxa_df <- taxa_prepared$taxa
+    stage_id_map <- taxa_prepared$stage_id_map
 
     # ========================================================
     # 2. Load and update Field data
     # ========================================================
-    if (file.exists(field_file)) {
-      col_types <- c(dateIdentified = "character")
-      field_df <- data.table::fread(
-        field_file,
-        stringsAsFactors = FALSE,
-        fill = TRUE,
-        colClasses = col_types
-      )
-      # Add other required columns
-      if (length(stage_id_map) > 0) {
-        field_df <- map_stages_to_lifestage(field_df, stage_id_map)
-      } else {
-        field_df[, lifeStage := NA_character_]
-      }
-      field_df$basisOfRecord <- "HumanObservation"
-      if ("types" %in% names(field_df)) {
-        field_df[, typeOfRecord := fifelse(
-          grepl("Photographed", types, fixed = TRUE),
-          "Observed|Photographed",
-          fifelse(
-            grepl("Observed", types, fixed = TRUE),
-            "Observed",
-            NA_character_
-          )
-        )]
-        field_df[, `dcterms:type` := fifelse(
-          grepl("Photographed", types, fixed = TRUE),
-          "StillImage",
-          fifelse(
-            grepl("Observed|Call|Exuviae", types),
-            "Event",
-            NA_character_
-          )
-        )]
-      } else {
-        field_df$typeOfRecord <- NA_character_
-        field_df$`dcterms:type` <- NA_character_
-      }
-      field_df[, `dcterms:rightsHolder` := paste0("biologer.", server_key, " community")]
-      field_df[, `dcterms:accessRights` :=
-        fifelse(
-          license == 10, "CC BY-SA 4.0",
-          fifelse(
-            license == 20, "CC BY-NC-SA 4.0",
-            fifelse(
-              license == 30, "CC BY-NC-SA 4.0 (limited coordinates)",
-              fifelse(
-                license == 35, "CC BY-SA 4.0 (closed for 3 years)",
-                fifelse(
-                  license == 40, "Closed",
-                  NA_character_
-                )
-              )
-            )
-          )
-        )]
-      field_df[, `dcterms:license` :=
-        fifelse(
-          license == 10, "https://creativecommons.org/licenses/by-sa/4.0/",
-          fifelse(
-            license == 20, "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-            fifelse(
-              license == 30, paste0("https://biologer.", server_key,
-                  "/licenses/partially-open-data-license"),
-              fifelse(
-                license == 35, paste0("https://biologer.", server_key,
-                    "/licenses/temporarily-closed-data-license"),
-                fifelse(
-                  license == 40, paste0("https://biologer.", server_key,
-                      "/licenses/closed-data-license"),
-                  NA_character_
-                )
-              )
-            )
-          )
-        )]
 
-      if (verbose == TRUE) {
-        message("  - Joining Field Observations with Taxonomy.")
-      }
-      field_merged <- merge(
-        field_df,
-        taxa_df,
-        by.x = "taxon.id",
-        by.y = "id",
-        all.x = TRUE,
-        sort = FALSE
-      )
+    field_merged <- prepare_field_observations(
+      field_file = field_file,
+      taxa_df = taxa_df,
+      stage_id_map = stage_id_map,
+      server_key = server_key,
+      verbose = verbose
+    )
+
+    if (!is.null(field_merged)) {
       all_field_data[[server_key]] <- field_merged
-    } else {
-      if (verbose == TRUE) {
-        message("  - Field Observations file is missing!!!")
-      }
     }
 
     # ========================================================
@@ -1169,6 +1089,354 @@ open_data <- function(auto.download = TRUE, verbose = TRUE) {
   final_dataset
 }
 
+#' @keywords internal
+prepare_field_observations <- function(field_file,
+                                       taxa_df,
+                                       stage_id_map,
+                                       server_key,
+                                       verbose = TRUE) {
+  server_display <- toupper(server_key)
+
+  if (!file.exists(field_file)) {
+    if (isTRUE(verbose)) {
+      message("  - Field Observations file is missing!!!")
+    }
+    return(NULL)
+  }
+
+  col_types <- c(dateIdentified = "character")
+  field_df <- data.table::fread(
+    field_file,
+    stringsAsFactors = FALSE,
+    fill = TRUE,
+    colClasses = col_types
+  )
+
+  if (nrow(field_df) == 0L) {
+    return(NULL)
+  }
+
+  # Add lifeStage
+  if (length(stage_id_map) > 0L) {
+    field_df <- map_stages_to_lifestage(field_df, stage_id_map)
+  } else {
+    field_df[, lifeStage := NA_character_]
+  }
+
+  field_df$basisOfRecord <- "HumanObservation"
+
+  if ("types" %in% names(field_df)) {
+    field_df[, typeOfRecord := data.table::fifelse(
+      grepl("Photographed", types, fixed = TRUE),
+      "Observed|Photographed",
+      data.table::fifelse(
+        grepl("Observed", types, fixed = TRUE),
+        "Observed",
+        NA_character_
+      )
+    )]
+    field_df[, `dcterms:type` := data.table::fifelse(
+      grepl("Photographed", types, fixed = TRUE),
+      "StillImage",
+      data.table::fifelse(
+        grepl("Observed|Call|Exuviae", types),
+        "Event",
+        NA_character_
+      )
+    )]
+  } else {
+    field_df$typeOfRecord <- NA_character_
+    field_df$`dcterms:type` <- NA_character_
+  }
+
+  field_df[, `dcterms:rightsHolder` := paste0("biologer.", server_key, " community")]
+  field_df[, `dcterms:accessRights` :=
+    data.table::fifelse(
+      license == 10, "CC BY-SA 4.0",
+      data.table::fifelse(
+        license == 20, "CC BY-NC-SA 4.0",
+        data.table::fifelse(
+          license == 30, "CC BY-NC-SA 4.0 (limited coordinates)",
+          data.table::fifelse(
+            license == 35, "CC BY-SA 4.0 (closed for 3 years)",
+            data.table::fifelse(
+              license == 40, "Closed",
+              NA_character_
+            )
+          )
+        )
+      )
+    )]
+  field_df[, `dcterms:license` :=
+    data.table::fifelse(
+      license == 10, "https://creativecommons.org/licenses/by-sa/4.0/",
+      data.table::fifelse(
+        license == 20, "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        data.table::fifelse(
+          license == 30, paste0("https://biologer.", server_key, "/licenses/partially-open-data-license"),
+          data.table::fifelse(
+            license == 35, paste0("https://biologer.", server_key, "/licenses/temporarily-closed-data-license"),
+            data.table::fifelse(
+              license == 40, paste0("https://biologer.", server_key, "/licenses/closed-data-license"),
+              NA_character_
+            )
+          )
+        )
+      )
+    )]
+
+  if (isTRUE(verbose)) {
+    message(paste0("  - Joining Field Observations with Taxonomy (", server_display, ")."))
+  }
+
+  merge(
+    field_df,
+    taxa_df,
+    by.x = "taxon.id",
+    by.y = "id",
+    all.x = TRUE,
+    sort = FALSE
+  )
+}
+
+#' @keywords internal
+prepare_taxa_data <- function(taxa_file, server_key, locale = "en", verbose = TRUE) {
+  server_display <- toupper(server_key)
+
+  if (!file.exists(taxa_file)) {
+    if (isTRUE(verbose)) {
+      message(paste0("  - Skipping ", server_display, ": Taxonomic file is missing, use get_biologer_data()"))
+    }
+    return(NULL)
+  }
+
+  taxa_df <- data.table::fread(taxa_file, stringsAsFactors = FALSE, fill = TRUE)
+  if (nrow(taxa_df) == 0L) {
+    return(NULL)
+  }
+
+  taxa_df[rank == "speciescomplex", rank := "species complex"] # Fix wrong naming
+  taxa_df <- get_parent_taxa(taxa_df)
+  taxa_df[, taxonomicStatus := data.table::fifelse(
+    rank == "species complex",
+    "unaccepted",
+    "accepted"
+  )]
+
+  if ("translations" %in% names(taxa_df)) {
+    pattern <- paste0("^.*(?:\\||^)", locale, "=(.*?)(?:\\||$).*$")
+    taxa_df[, vernacularName := sub(pattern, "\\1", translations, perl = TRUE)]
+    taxa_df[vernacularName == translations | is.na(translations), vernacularName := NA_character_]
+    taxa_df[vernacularName == "", vernacularName := NA_character_]
+  } else {
+    taxa_df$vernacularName <- NA_character_
+  }
+
+  stage_id_map <- create_stage_map(taxa_df)
+  if (isTRUE(verbose) && length(stage_id_map) > 0L) {
+    message(paste0("  - Stage map created with ", length(stage_id_map), " unique entries."))
+  }
+
+  list(
+    taxa = taxa_df,
+    stage_id_map = stage_id_map
+  )
+}
+
+#' @title Load and Consolidate Biologer Timed Counts
+#' @description Reads and consolidates timed count survey sessions downloaded from
+#'   one or more Biologer servers into a single standardized \code{data.table}.
+#' @param auto.download Logical. If \code{TRUE} (default), calls
+#'   \code{\link{get_biologer_data}()} before loading the CSV files.
+#' @param verbose Logical. Print progress messages?
+#' @return A \code{data.table} containing all consolidated timed count sessions
+#'   across active servers, or an empty \code{data.table} if no files exist.
+#' @importFrom data.table := fifelse merge.data.table
+#' @export
+open_timed_counts <- function(auto.download = TRUE, verbose = TRUE) {
+  if (isTRUE(auto.download)) {
+    get_biologer_data(verbose = verbose)
+  }
+
+  storage_path <- get_storage_path()
+  active_servers <- intersect(names(get_biologer_token()), names(get_biologer_base_url()))
+
+  if (length(active_servers) == 0) {
+    stop(
+      "No active server credentials found. Cannot determine which files to load. ",
+      "Please use biologer_login() to add at least one Biologer server.",
+      call. = FALSE
+    )
+  }
+
+  all_timed_counts <- list()
+
+  if (isTRUE(verbose)) {
+    message("========================================================")
+    message("  STARTING TIMED COUNTS CONSOLIDATION")
+    message("========================================================")
+  }
+
+  for (server_key in active_servers) {
+    server_display <- toupper(server_key)
+    timed_file <- file.path(storage_path, paste0("biologer_timed_counts_", server_key, ".csv"))
+    field_file <- file.path(storage_path, paste0("biologer_field_observations_", server_key, ".csv"))
+    taxa_file <- file.path(storage_path, paste0("biologer_taxa_", server_key, ".csv"))
+
+    if (!file.exists(timed_file)) {
+      if (isTRUE(verbose)) {
+        message(paste0("  - Skipping ", server_display, ": Timed Counts file is missing."))
+      }
+      next
+    }
+
+    if (!file.exists(field_file)) {
+      if (isTRUE(verbose)) {
+        message(paste0("  - Skipping ", server_display, ": Field Observations file is missing."))
+      }
+      next
+    }
+
+    if (!file.exists(taxa_file)) {
+      if (isTRUE(verbose)) {
+        message(paste0("  - Skipping ", server_display, ": Taxonomic file is missing."))
+      }
+      next
+    }
+
+    if (isTRUE(verbose)) {
+      message(paste0("\n* Processing timed counts for server: ", server_display))
+    }
+
+    taxa_data <- prepare_taxa_data(
+      taxa_file = taxa_file,
+      server_key = server_key,
+      locale = "en",
+      verbose = verbose
+    )
+    if (is.null(taxa_data)) next
+
+    taxa <- taxa_data$taxa
+    stage_id_map <- taxa_data$stage_id_map
+
+    field_data <- prepare_field_observations(
+      field_file = field_file,
+      taxa_df = taxa,
+      stage_id_map = stage_id_map,
+      server_key = server_key,
+      verbose = verbose
+    )
+    if (is.null(field_data) || nrow(field_data) == 0L || !("timed_count_id" %in% names(field_data))) {
+      next
+    }
+
+    # Drop non-timed-count observations to free memory
+    field_data <- field_data[
+      !is.na(timed_count_id) & nzchar(trimws(as.character(timed_count_id)))
+    ]
+    # Drop year, month, day from observations; use the ones in the timed_data
+    obs_date_cols <- intersect(c("year", "month", "day"), names(field_data))
+    if (length(obs_date_cols) > 0L) {
+      field_data[, (obs_date_cols) := NULL]
+    }
+    rm(taxa, taxa_data, stage_id_map)
+    gc(verbose = FALSE)
+
+    timed_data <- data.table::fread(timed_file, stringsAsFactors = FALSE, fill = TRUE)
+    if (nrow(timed_data) == 0L) next
+
+    # Rename long/lat columns not to overlap with the ones from field_data
+    tc_coord_old <- intersect(c("latitude", "longitude"), names(timed_data))
+    tc_coord_new <- c(latitude = "decimalLatitudeTC", longitude = "decimalLongitudeTC")[tc_coord_old]
+    if (length(tc_coord_old) > 0L) {
+      data.table::setnames(timed_data, tc_coord_old, tc_coord_new)
+    }
+
+    # Ensure join keys are of same type (e.g., character)
+    timed_data[, id := as.character(id)]
+    field_data[, timed_count_id := as.character(timed_count_id)]
+
+    merged_tc <- merge(
+      timed_data,
+      field_data,
+      by.x = "id",
+      by.y = "timed_count_id",
+      all.x = TRUE,
+      sort = FALSE,
+      suffixes = c(".timed_count", ".obs")
+    )
+
+    all_timed_counts[[server_key]] <- merged_tc
+  }
+
+  if (length(all_timed_counts) == 0) {
+    if (isTRUE(verbose)) message("No timed count records found across active servers.")
+    return(data.table::data.table())
+  }
+
+  final_timed <- data.table::rbindlist(all_timed_counts, fill = TRUE)
+
+  # Fix timestamps
+  final_timed[, `:=`(
+    eventDate = data.table::fifelse(
+      !is.na(year) & !is.na(month) & !is.na(day),
+      sprintf("%04d-%02d-%02d", as.integer(year), as.integer(month), as.integer(day)),
+      data.table::fifelse(
+        !is.na(year) & !is.na(month),
+        sprintf("%04d-%02d", as.integer(year), as.integer(month)),
+        as.character(year)
+      )
+    ),
+    startTime = extract_local_time_in_hhmm(start_time, tz = "Europe/Belgrade"),
+    endTime   = extract_local_time_in_hhmm(end_time, tz = "Europe/Belgrade"),
+    start_time = NULL,
+    end_time   = NULL
+  )]
+
+  # Rename raw API columns to match package Darwin Core / camelCase conventions
+  old_names <- c(
+    # Timed count session fields
+    "id", "count_duration",
+    "route_length", "cloud_cover", "atmospheric_pressure",
+    "wind_direction", "wind_speed", "comments",
+    "view_group.id", "view_group.name", "habitat.timed_count",
+    # Field observation & taxonomy fields
+    "id.obs", "taxon.id", "taxon.name", "rank", "author",
+    "observer", "observed_by.id", "identifier", "identified_by.id",
+    "latitude", "longitude", "accuracy", "location",
+    "elevation", "time", "number", "photos", "habitat.obs"
+  )
+
+  new_names <- c(
+    # Timed count session fields
+    "timedCountID", "countDuration",
+    "routeLength", "cloudCover", "atmosphericPressure",
+    "windDirection", "windSpeed", "occurrenceRemarks",
+    "viewGroupID", "viewGroupName", "habitat",
+    # Field observation & taxonomy fields
+    "occurrenceID", "taxonID", "scientificName", "taxonRank", "scientificNameAuthorship",
+    "recordedBy", "recordedByID", "identifiedBy", "identifiedByID",
+    "decimalLatitude", "decimalLongitude", "coordinateUncertaintyInMeters", "locality",
+    "minimumElevationInMeters", "eventTime", "individualCount", "associatedMedia", "habitatObs"
+  )
+
+  present_mask <- old_names %in% names(final_timed)
+  data.table::setnames(final_timed, old_names[present_mask], new_names[present_mask])
+
+  ordered_cols <- intersect(TIMED_COUNTS_DWC_ORDER, names(final_timed))
+  remaining_cols <- setdiff(names(final_timed), ordered_cols)
+  data.table::setcolorder(final_timed, c(ordered_cols, remaining_cols))
+
+  if (isTRUE(verbose)) {
+    message("\n--------------------------------------------------------")
+    message(paste0("Final timed counts dataset created with ",
+                   nrow(final_timed), " rows and ", ncol(final_timed), " columns."))
+    message("--------------------------------------------------------")
+  }
+
+  final_timed
+}
+
 #' Extract and Map Parent Taxa Ranks to New Columns
 #'
 #' Takes a data.table containing taxonomic data with comma-separated ancestry
@@ -1189,14 +1457,9 @@ open_data <- function(auto.download = TRUE, verbose = TRUE) {
 #'   corresponding ancestor name from the \code{ancestors_names} string.
 #'   Temporary columns (\code{RowID}, \code{TaxaName_*}) are removed.
 #'
-#' @import stringi
-#' @importFrom data.table :=
-#' @importFrom data.table .I
-#' @importFrom data.table .SD
+#' @importFrom data.table := .I .SD
+#' @importFrom stringi stri_count_fixed
 #' @export
-#' @import stringi
-#' @import stringi
-#' @import stringi
 get_parent_taxa <- function(data_table) {
   DT <- data.table::copy(data_table) # Make a copy of the data_table
   DT[, RowID := .I] # Create ID
@@ -1320,6 +1583,7 @@ get_parent_taxa <- function(data_table) {
 #'
 #' @param dt data.table object containing 'year', 'month', 'day', and 'time' columns.
 #' @return The modified data.table (returned invisibly).
+#' @importFrom data.table := fifelse
 process_biologer_dates_to_utc <- function(dt) {
   # --- 1. Initial Setup and Cleaning ---
   # Add missing date columns (year, month, day, time) if they don't exist

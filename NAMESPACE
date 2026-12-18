@@ -13,6 +13,7 @@ export(get_parent_taxa)
 export(get_references)
 export(get_taxon_by_id)
 export(open_data)
+export(open_timed_counts)
 export(plot_biologer)
 export(plot_hr)
 export(plot_polygon)
@@ -27,12 +28,8 @@ export(squares_count)
 export(subset_biologer)
 export(zupanije_biologer)
 import(curl)
-import(giscoR)
 import(jsonlite)
-import(rgbif)
 import(sf)
-import(stringi)
-import(terra)
 importFrom(curl,
   curl_fetch_memory,
   handle_setheaders,
@@ -44,7 +41,9 @@ importFrom(data.table,
   .SD,
   as.data.table,
   copy,
-  data.table
+  data.table,
+  fifelse,
+  merge.data.table
 )
 importFrom(ggplot2,
   aes,
@@ -73,11 +72,13 @@ importFrom(sf,
   st_drop_geometry,
   st_geometry,
   st_join,
+  st_read,
   st_sf,
   st_transform,
   st_within,
   st_zm
 )
+importFrom(stringi,stri_count_fixed)
 importFrom(terra,
   aggregate,
   project,

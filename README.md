@@ -9,9 +9,8 @@ RBiologer is, as you probably know, an official R package for Biologer. It is us
 You need devtools to install RBiologer from GitHub. Once installed, just load it the standard way using `library(RBiologer)`.
 
 ```
-install.packages("devtools")
-library(devtools)
-install_github("Biologer/RBiologer")
+install.packages("pak")
+pak::pak("Biologer/RBiologer")
 library(RBiologer)
 ```
 
@@ -33,10 +32,13 @@ my_dataset <- as.data.frame(open_data())
 
 ## Using the data
 
-The data gathered through the `open_data()` is provided in standard DarwinCore notation and accessible by other RBiologer functions. You can use the following functions for data processing.
+The data gathered through the `open_data()` is provided in standard DarwinCore notation and accessible by other RBiologer functions. You can use the following functions for data processing, which works on all individual observations.
 
 * `points_in_polygon(polygon = area.sf)` allows you to select only the data found in a certain area (i.e. your study region).
+* `species_within_polygon(polygon = area.sf, country = "rs")` lists the species recorded within a certain area with their threat and conservation status and returns the data from the area and optionally from the regional buffer.
 * `filter_data_by_license()` returns only the publicly available data according to the license chosen by the user. Use this if you are an admin or editor before sharing the data to the world.
+
+If you are interested in obtaining Time Counts data, use the `open_timed_counts()` function instead.
 
 ## Map data files
 
