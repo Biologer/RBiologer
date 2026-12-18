@@ -5,33 +5,33 @@
 #' Preferences > API Tokens. Your server and access token will be saved in local 
 #' ~/.Renviron file and loaded automatically in your R session.
 #'
-#' @param server Alias of the Biologer server. Available values are: 'rs', 'hr', 'bs', and 'me'.
+#' @param server Alias of the Biologer server. Available values are: 'rs', 'hr', 'ba', and 'me'.
 #' @param token String representing the access token obtained from the user preferences
 #' on the Biologer web page.
 #'
-#' @return Invisible logical calue (TRUE) if the server and token are successfully saved.
+#' @return Invisible logical value (TRUE) if the server and token are successfully saved.
 #' The function stops the execution and displays the error if the server/token is invalid.
 #'
 #' @note
 #' To obtain access token, the user must be logged in to Biologer web page using your browser.
 #' Here you can obtain the token by selecting User > Preferences > API Tokens > Generate token.
 #' The variables will be set automatically for current session, but you need to restart R session
-#' for the changes to became permanent.
+#' for the changes to become permanent.
 #'
 #' @examples
 #' \dontrun{
 #' # Example: Setting the access token for Croatian Biologer server
-#' biologer.login(
-#'   server = "hr"
-#'   token = "TOKEN_OBRAINED FROM THE BROWSER",
+#' biologer_login(
+#'   server = "hr",
+#'   token = "TOKEN_OBTAINED FROM THE BROWSER"
 #' )
 #'
-#' # Taken and URL are not availavle in internal package functions.
+#' # Taken and URL are not available in internal package functions.
 #' }
 #'
 #' @export
 biologer_login <- function(server = "rs", token) {
-  # 1. Check the imput parameters
+  # 1. Check the input parameters
   if (missing(token) || !is.character(token) || nchar(token) < 20) {
     stop("Please enter a valid access token.", call. = FALSE)
   }
@@ -77,7 +77,7 @@ biologer_login <- function(server = "rs", token) {
 #' all downloaded data files associated with that server.
 #'
 #' @param server Alias of the Biologer server to log out from.
-#' Available values are: 'rs', 'hr', 'bs', and 'me'.
+#' Available values are: 'rs', 'hr', 'ba', and 'me'.
 #'
 #' @return Invisible logical value (TRUE) if successful.
 #' The function stops the execution and displays an error if the server is unknown.
@@ -150,7 +150,8 @@ biologer_logout <- function(server = "rs") {
   remove_from_renviron(url_env_var)
 
   message(paste0("Successfully logged out from '", server_key, "'."))
-  message(paste0("Token and URL variables (", token_env_var, ", ", url_env_var, ") removed from current session."))
+  message(paste0("Token and URL variables (", token_env_var, ", ", url_env_var,
+                 ") removed from current session."))
 
   if (deleted_count > 0) {
     message(paste0("Local data files (", deleted_count, " files) for '",

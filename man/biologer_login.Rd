@@ -7,13 +7,13 @@
 biologer_login(server = "rs", token)
 }
 \arguments{
-\item{server}{Alias of the Biologer server. Available values are: 'rs', 'hr', 'bs', and 'me'.}
+\item{server}{Alias of the Biologer server. Available values are: 'rs', 'hr', 'ba', and 'me'.}
 
 \item{token}{String representing the access token obtained from the user preferences
 on the Biologer web page.}
 }
 \value{
-Invisible logical calue (TRUE) if the server and token are successfully saved.
+Invisible logical value (TRUE) if the server and token are successfully saved.
 The function stops the execution and displays the error if the server/token is invalid.
 }
 \description{
@@ -26,17 +26,17 @@ Preferences > API Tokens. Your server and access token will be saved in local
 To obtain access token, the user must be logged in to Biologer web page using your browser.
 Here you can obtain the token by selecting User > Preferences > API Tokens > Generate token.
 The variables will be set automatically for current session, but you need to restart R session
-for the changes to became permanent.
+for the changes to become permanent.
 }
 \examples{
 \dontrun{
 # Example: Setting the access token for Croatian Biologer server
-biologer.login(
-  server = "hr"
-  token = "TOKEN_OBRAINED FROM THE BROWSER",
+biologer_login(
+  server = "hr",
+  token = "TOKEN_OBTAINED FROM THE BROWSER"
 )
 
-# Taken and URL are not availavle in internal package functions.
+# Taken and URL are not available in internal package functions.
 }
 
 }

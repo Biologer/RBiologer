@@ -8,7 +8,7 @@ biologer_logout(server = "rs")
 }
 \arguments{
 \item{server}{Alias of the Biologer server to log out from.
-Available values are: 'rs', 'hr', 'bs', and 'me'.}
+Available values are: 'rs', 'hr', 'ba', and 'me'.}
 }
 \value{
 Invisible logical value (TRUE) if successful.

@@ -28,13 +28,15 @@ by updating licenses or removing observations that are still restricted.
 \details{
 The function performs three main actions:
 \enumerate{
-\item \strong{Removal:} Data with \code{dcterms:accessRights} set to "Closed" are permanently removed.
+\item \strong{Removal:} Data with \code{dcterms:accessRights} set to "Closed"
+are permanently removed.
 \item \strong{Coarsening:} Data with "CC BY-NC-SA 4.0 (limited coordinates)" are spatially
 protected by replacing 'decimalLongitude' and 'decimalLatitude' with the centroid of the
 MGRS 10x10 km grid cell, and setting \code{coordinateUncertaintyInMeters} to
 7071m. \strong{Requires the \code{mgrs} package.}
 \item \strong{Embargo Management:} Data with "CC BY-SA 4.0 (closed for 3 years)" are checked against
-the current date. If 3 years have passed, the access rights and license are updated to "CC BY-SA 4.0".
+the current date. If 3 years have passed, the access rights and
+license are updated to "CC BY-SA 4.0".
 If the embargo is ongoing, the records are permanently removed.
 }
 }

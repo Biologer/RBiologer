@@ -7,7 +7,8 @@
 collapse_translations(translations_df)
 }
 \arguments{
-\item{translations_df}{A data frame containing 'locale' and 'native_name' columns, or an empty list/data frame.}
+\item{translations_df}{A data frame containing 'locale' and 'native_name' columns,
+or an empty list/data frame.}
 }
 \description{
 Collapse nested 'translations' data frame into a semicolon-separated string of locale=name pairs.

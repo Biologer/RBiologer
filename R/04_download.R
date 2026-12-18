@@ -72,7 +72,8 @@ collapse_photo_urls <- function(photos_df) {
 }
 
 #' Collapse nested 'translations' data frame into a semicolon-separated string of locale=name pairs.
-#' @param translations_df A data frame containing 'locale' and 'native_name' columns, or an empty list/data frame.
+#' @param translations_df A data frame containing 'locale' and 'native_name' columns,
+#'   or an empty list/data frame.
 #' @keywords internal
 collapse_translations <- function(translations_df) {
   if (is.null(translations_df) || !is.data.frame(translations_df) || nrow(translations_df) == 0) {
@@ -183,7 +184,8 @@ is_taxon_change_event <- function(property_list) {
 #' @return A character string of collapsed taxa changes, or an empty string if none are found.
 #' @keywords internal
 collapse_activity_taxa_changes <- function(activity_df) {
-  if (!is.data.frame(activity_df) || nrow(activity_df) == 0 || !("properties" %in% names(activity_df))) {
+  if (!is.data.frame(activity_df) || nrow(activity_df) == 0 ||
+      !("properties" %in% names(activity_df))) {
     return("")
   }
 
@@ -237,10 +239,12 @@ extract_taxa_from_activity <- function(property_list) {
 #' and formats it to the preferred ISO 8601 UTC format (YYYY-MM-DDTHH:MM:SSZ).
 #'
 #' @param activity_df A data frame containing activity records for a single observation.
-#' @return The latest 'created_at' date string formatted to 'YYYY-MM-DDTHH:MM:SSZ', or NA if none are found.
+#' @return The latest 'created_at' date string formatted to 'YYYY-MM-DDTHH:MM:SSZ',
+#'   or NA if none are found.
 #' @keywords internal
 latest_identification_date <- function(activity_df) {
-  if (!is.data.frame(activity_df) || nrow(activity_df) == 0 || !("created_at" %in% names(activity_df))) {
+  if (!is.data.frame(activity_df) || nrow(activity_df) == 0 ||
+      !("created_at" %in% names(activity_df))) {
     return(NA_character_)
   }
   is_relevant_event <- apply(activity_df, MARGIN = 1, FUN = is_identification_event)
@@ -272,10 +276,12 @@ latest_identification_date <- function(activity_df) {
 #' comment, etc.) and formats it to the preferred ISO 8601 UTC format.
 #'
 #' @param activity_df A data frame containing activity records for a single observation.
-#' @return The latest 'created_at' date string formatted to 'YYYY-MM-DDTHH:MM:SSZ', or NA if none are found.
+#' @return The latest 'created_at' date string formatted to 'YYYY-MM-DDTHH:MM:SSZ',
+#'   or NA if none are found.
 #' @keywords internal
 latest_activity_date <- function(activity_df) {
-  if (!is.data.frame(activity_df) || nrow(activity_df) == 0 || !("created_at" %in% names(activity_df))) {
+  if (!is.data.frame(activity_df) || nrow(activity_df) == 0 ||
+      !("created_at" %in% names(activity_df))) {
     return(NA_character_)
   }
 
@@ -387,7 +393,6 @@ create_stage_map <- function(taxa_df) {
 #' @param stage_id_map Named character vector where names are the numeric IDs (character
 #'        type) and values are the stage names.
 #' @return The modified data.table (returned by reference and invisibly).
-#' @import data.table
 map_stages_to_lifestage <- function(data, stage_id_map) {
   # 1. Map IDs to Names
   if (!("stage_id" %in% names(data))) {
@@ -463,7 +468,6 @@ display_progress <- function(records_fetched, total_records) {
 #' @param columns_to_keep Select columns to keep in the final dataset. Server
 #' returns many columns, which are not required for RBiologer to work.
 #' @keywords internal
-#' @import data.table
 #' @export
 get_data_from_api <- function(api_url,
                               token,
@@ -586,7 +590,8 @@ get_data_from_api <- function(api_url,
       batch_data$photos <- unlist(lapply(batch_data$photos, collapse_photo_urls))
     }
     if ("publication.authors" %in% names(batch_data) && is.list(batch_data$publication.authors)) {
-      batch_data$publication.authors <- unlist(lapply(batch_data$publication.authors, format_authors))
+      batch_data$publication.authors <- unlist(lapply(
+        batch_data$publication.authors, format_authors))
     }
     if ("translations" %in% names(batch_data) && is.list(batch_data$translations)) {
       batch_data$translations <- unlist(lapply(batch_data$translations, collapse_translations))
@@ -599,7 +604,8 @@ get_data_from_api <- function(api_url,
     }
     if ("activity" %in% names(batch_data) && is.list(batch_data$activity)) {
       batch_data$dateIdentified <- unlist(lapply(batch_data$activity, latest_identification_date))
-      batch_data$previousIdentifications <- unlist(lapply(batch_data$activity, collapse_activity_taxa_changes))
+      batch_data$previousIdentifications <- unlist(lapply(
+        batch_data$activity, collapse_activity_taxa_changes))
       batch_data$modified <- unlist(lapply(batch_data$activity, latest_activity_date))
       batch_data$activity <- NULL
     }
@@ -791,12 +797,11 @@ get_biologer_data <- function(verbose = TRUE) {
 #'   \item It performs a left join (1:N) between the Observation dataframes and the Taxonomy
 #'         dataframe using \code{taxon.id} (Observation) and \code{id} (Taxonomy).
 #'   \item It uses \code{data.table::fread} for fast file reading and \code{data.table::rbindlist}
-#'         with \code{fill = TRUE} for fast and safe row-wise consolidation across different servers and
-#'         between the Field and Literature datasets.
+#'         with \code{fill = TRUE} for fast and safe row-wise consolidation across
+#'         different servers and between the Field and Literature datasets.
 #' }
 #' @references Requires the \code{data.table} package.
 #' @seealso \code{\link{get_biologer_data}}, \code{\link{biologer_login}}
-#' @import data.table
 #' @export
 open_data <- function(auto.download = TRUE, verbose = TRUE) {
   # Get new data from the servers
@@ -839,7 +844,8 @@ open_data <- function(auto.download = TRUE, verbose = TRUE) {
     # 1. Load and update Taxonomic data
     # ========================================================
     if (!file.exists(taxa_file)) {
-      message(paste0("  - Skipping ", server_display, ": Taxonomic file is missing, use get_biologer_data()"))
+      message(paste0("  - Skipping ", server_display,
+                     ": Taxonomic file is missing, use get_biologer_data()"))
       next
     }
     taxa_df <- data.table::fread(taxa_file, stringsAsFactors = FALSE, fill = TRUE)
@@ -929,11 +935,14 @@ open_data <- function(auto.download = TRUE, verbose = TRUE) {
           fifelse(
             license == 20, "https://creativecommons.org/licenses/by-nc-sa/4.0/",
             fifelse(
-              license == 30, paste0("https://biologer.", server_key, "/licenses/partially-open-data-license"),
+              license == 30, paste0("https://biologer.", server_key,
+                  "/licenses/partially-open-data-license"),
               fifelse(
-                license == 35, paste0("https://biologer.", server_key, "/licenses/temporarily-closed-data-license"),
+                license == 35, paste0("https://biologer.", server_key,
+                    "/licenses/temporarily-closed-data-license"),
                 fifelse(
-                  license == 40, paste0("https://biologer.", server_key, "/licenses/closed-data-license"),
+                  license == 40, paste0("https://biologer.", server_key,
+                      "/licenses/closed-data-license"),
                   NA_character_
                 )
               )
@@ -1097,7 +1106,8 @@ open_data <- function(auto.download = TRUE, verbose = TRUE) {
     # Step 2: Define the target range string (YYYY/YYYY or YYYY-MM/YYYY-MM)
     final_dataset[, lit_date_range := data.table::fifelse(
       # Start and end are different
-      !is.na(eventDate_start_lit) & !is.na(eventDate_end_lit) & (eventDate_start_lit != eventDate_end_lit),
+      !is.na(eventDate_start_lit) & !is.na(eventDate_end_lit) &
+        (eventDate_start_lit != eventDate_end_lit),
       paste0(eventDate_start_lit, "/", eventDate_end_lit),
       # Start and end are the same
       eventDate_start_lit
@@ -1112,7 +1122,8 @@ open_data <- function(auto.download = TRUE, verbose = TRUE) {
 
   if (verbose == TRUE) {
     message("\n--------------------------------------------------------")
-    message(paste0("Final dataset created with ", nrow(final_dataset), " rows and ", ncol(final_dataset), " columns."))
+    message(paste0("Final dataset created with ", nrow(final_dataset), " rows and ",
+                   ncol(final_dataset), " columns."))
     message("--------------------------------------------------------")
   }
 
@@ -1146,7 +1157,8 @@ open_data <- function(auto.download = TRUE, verbose = TRUE) {
     "rank_level", "uses_atlas_codes", "ancestors_names", "license", "stages", "stage_id",
     "elevation", "minimum_elevation", "maximum_elevation", "project", "found_dead",
     "found_dead_note", "dynamicProperties_parts", "taxon.name", "parent_id", "breeding_status",
-    "collecting_start_year", "collecting_start_month", "collecting_end_year", "collecting_end_month",
+    "collecting_start_year", "collecting_start_month",
+    "collecting_end_year", "collecting_end_month",
     "eventDate_start_lit", "eventDate_end_lit", "lit_date_range"
   )
   final_dataset[, (columns_to_drop) := NULL]
@@ -1154,7 +1166,7 @@ open_data <- function(auto.download = TRUE, verbose = TRUE) {
   # Reorder columns
   data.table::setcolorder(final_dataset, DWC_COLUMN_ORDER)
 
-  return(final_dataset)
+  final_dataset
 }
 
 #' Extract and Map Parent Taxa Ranks to New Columns
@@ -1177,14 +1189,14 @@ open_data <- function(auto.download = TRUE, verbose = TRUE) {
 #'   corresponding ancestor name from the \code{ancestors_names} string.
 #'   Temporary columns (\code{RowID}, \code{TaxaName_*}) are removed.
 #'
-#' @import data.table stringi
+#' @import stringi
 #' @importFrom data.table :=
 #' @importFrom data.table .I
 #' @importFrom data.table .SD
 #' @export
-#' @import data.table stringi
-#' @import data.table stringi
-#' @import data.table stringi
+#' @import stringi
+#' @import stringi
+#' @import stringi
 get_parent_taxa <- function(data_table) {
   DT <- data.table::copy(data_table) # Make a copy of the data_table
   DT[, RowID := .I] # Create ID
@@ -1308,7 +1320,6 @@ get_parent_taxa <- function(data_table) {
 #'
 #' @param dt data.table object containing 'year', 'month', 'day', and 'time' columns.
 #' @return The modified data.table (returned invisibly).
-#' @import data.table
 process_biologer_dates_to_utc <- function(dt) {
   # --- 1. Initial Setup and Cleaning ---
   # Add missing date columns (year, month, day, time) if they don't exist

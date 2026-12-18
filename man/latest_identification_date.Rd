@@ -11,7 +11,8 @@ latest_identification_date(activity_df)
 \item{activity_df}{A data frame containing activity records for a single observation.}
 }
 \value{
-The latest 'created_at' date string formatted to 'YYYY-MM-DDTHH:MM:SSZ', or NA if none are found.
+The latest 'created_at' date string formatted to 'YYYY-MM-DDTHH:MM:SSZ',
+or NA if none are found.
 }
 \description{
 Extracts the latest 'created_at' date of any successful taxon identification event

@@ -7,9 +7,11 @@
 extract_translation(translations_string, locale_code)
 }
 \arguments{
-\item{translations_string}{A character string containing locale-value pairs (e.g., "en=name|hr=ime").}
+\item{translations_string}{A character string containing locale-value pairs
+(e.g., "en=name|hr=ime").}
 
-\item{locale_code}{A character string specifying the locale key to extract (e.g., "en", "hr", "sr-Latn").}
+\item{locale_code}{A character string specifying the locale key to extract
+(e.g., "en", "hr", "sr-Latn").}
 }
 \value{
 The extracted vernacular name (character string), or NA if the locale is not found.

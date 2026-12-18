@@ -32,8 +32,8 @@ Field Observations (\code{biologer_field_observations}), and Literature Observat
 \item It performs a left join (1:N) between the Observation dataframes and the Taxonomy
 dataframe using \code{taxon.id} (Observation) and \code{id} (Taxonomy).
 \item It uses \code{data.table::fread} for fast file reading and \code{data.table::rbindlist}
-with \code{fill = TRUE} for fast and safe row-wise consolidation across different servers and
-between the Field and Literature datasets.
+with \code{fill = TRUE} for fast and safe row-wise consolidation across
+different servers and between the Field and Literature datasets.
 }
 }
 \references{

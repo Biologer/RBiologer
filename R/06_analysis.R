@@ -31,7 +31,8 @@ species_within_polygon <- function(
   get_gbif = FALSE
 ) {
   if (is.null(polygon)) {
-    stop("You must provide study area polygon (i.e. path to KML or SHP polygon file).", call. = FALSE)
+    stop("You must provide study area polygon (i.e. path to KML or SHP polygon file).",
+         call. = FALSE)
   }
 
   # Get the Biologer data
@@ -56,7 +57,9 @@ species_within_polygon <- function(
     taxa_df <- data.table::fread(taxa_file, stringsAsFactors = FALSE, fill = TRUE)
     if ("id" %in% names(taxa_df)) taxa_df$id <- as.character(taxa_df$id)
   } else {
-    if (verbose) message(sprintf("⚠️ Local taxa cache not found at: %s", taxa_file))
+    if (verbose) {
+      message(sprintf("⚠️ Local taxa cache not found at: %s", taxa_file))
+    }
   }
 
   # Get the GBIF dataset and merge it to the Biologer dataset
@@ -70,7 +73,9 @@ species_within_polygon <- function(
     tiles_wgs84 <- terra::project(tiles_intersect, "EPSG:4326")
     total_tiles <- terra::nrow(tiles_wgs84)
 
-    if (verbose) message(sprintf("Study region split into %d tiles for GBIF querying.", total_tiles))
+    if (verbose) {
+      message(sprintf("Study region split into %d tiles for GBIF querying.", total_tiles))
+    }
 
     gbif_list <- list()
     max_attempts <- 3
@@ -81,7 +86,9 @@ species_within_polygon <- function(
       tile_sf <- sf::st_as_sf(single_tile)
       wkt_tile <- sf::st_as_text(sf::st_geometry(tile_sf))
 
-      if (verbose) message(sprintf("Fetching GBIF tile %d of %d...", t_idx, total_tiles))
+      if (verbose) {
+        message(sprintf("Fetching GBIF tile %d of %d...", t_idx, total_tiles))
+      }
 
       tile_res <- NULL
       for (attempt in 1:max_attempts) {
@@ -113,7 +120,13 @@ species_within_polygon <- function(
           tile_df[list_cols] <- lapply(tile_df[list_cols], function(col) {
             sapply(
               col,
-              function(x) if (is.null(x) || length(x) == 0) NA_character_ else paste(as.character(x), collapse = "; ")
+              function(x) {
+                if (is.null(x) || length(x) == 0) {
+                  NA_character_
+                } else {
+                  paste(as.character(x), collapse = "; ")
+                }
+              }
             )
           })
         }
@@ -133,7 +146,10 @@ species_within_polygon <- function(
         gbif_raw <- unique(gbif_raw)
       }
 
-      if (verbose) message(sprintf("Successfully fetched %d total records from GBIF across all tiles.", nrow(gbif_raw)))
+      if (verbose) {
+        message(sprintf("Successfully fetched %d total records from GBIF across all tiles.",
+                        nrow(gbif_raw)))
+      }
 
       # Map GBIF columns to match Biologer structure
       gbif_df <- map_gbif_to_biologer(gbif_raw)
@@ -151,8 +167,11 @@ species_within_polygon <- function(
       manual_match <- match(gbif_df$scientificName, gbif_to_biologer_species_names$gbif_name)
       manual_rows <- !is.na(manual_match)
       if (any(manual_rows)) {
-        gbif_df$scientificName[manual_rows] <- gbif_to_biologer_species_names$biologer_name[manual_match[manual_rows]]
-        if (verbose) message(sprintf("Biologer taxonomy applied to %d GBIF records.", sum(manual_rows)))
+        gbif_df$scientificName[manual_rows] <- gbif_to_biologer_species_names$biologer_name[
+          manual_match[manual_rows]]
+        if (verbose) {
+          message(sprintf("Biologer taxonomy applied to %d GBIF records.", sum(manual_rows)))
+        }
       }
       # 3. Get the author name from the Biologer taxonomic table
       match_idx <- match(gbif_df$scientificName, taxa_df$name)
@@ -221,11 +240,13 @@ species_within_polygon <- function(
     filter_type <- "class"
     filter_val <- paste(class, collapse = ", ")
   } else if (!is.null(phylum)) {
-    biologer_data <- biologer_data[!is.na(biologer_data$phylum) & biologer_data$phylum %in% phylum, ]
+    biologer_data <- biologer_data[!is.na(biologer_data$phylum) &
+      biologer_data$phylum %in% phylum, ]
     filter_type <- "phylum"
     filter_val <- paste(phylum, collapse = ", ")
   } else if (!is.null(kingdom)) {
-    biologer_data <- biologer_data[!is.na(biologer_data$kingdom) & biologer_data$kingdom %in% kingdom, ]
+    biologer_data <- biologer_data[!is.na(biologer_data$kingdom) &
+      biologer_data$kingdom %in% kingdom, ]
     filter_type <- "kingdom"
     filter_val <- paste(kingdom, collapse = ", ")
   }
@@ -234,7 +255,10 @@ species_within_polygon <- function(
   if (!is.null(filter_type) && nrow(biologer_data) == 0) {
     stop(
       sprintf(
-        "❌ Zero records found after filtering by %s = c(%s). Please check if you used the correct taxonomic names or ranks.",
+        paste0(
+          "❌ Zero records found after filtering by %s = c(%s). ",
+          "Please check if you used the correct taxonomic names or ranks."
+        ),
         filter_type, filter_val
       ),
       call. = FALSE
@@ -348,13 +372,18 @@ species_within_polygon <- function(
         res_online <- tryCatch(
           get_taxon_by_id(fallback_id, server = country),
           error = function(e) {
-            message(sprintf("⚠️ API error for fallback ID %s (%s): %s", fallback_id, species, e$message))
+            message(sprintf("⚠️ API error for fallback ID %s (%s): %s",
+                            fallback_id, species, e$message))
             NULL
           }
         )
         if (!is.null(res_online)) taxon_online <- res_online$data
       } else {
-        if (verbose) message(sprintf("⚠️ Species '%s' could not be matched to any valid ID in the local taxa CSV.", species))
+        if (verbose) {
+          message(sprintf(
+            "⚠️ Species '%s' could not be matched to any valid ID in the local taxa CSV.",
+            species))
+        }
       }
     }
 
@@ -375,9 +404,11 @@ species_within_polygon <- function(
       RedListEu = get_red_list(level = "Europe", taxon_online$red_lists),
       RedListRS = get_red_list(level = "Serbia", taxon_online$red_lists),
       References = get_references(data_region[data_region$scientificName == species]),
-      Years = paste(sort(unique(data_region[data_region$scientificName == species]$year)), collapse = ", "),
+      Years = paste(sort(unique(data_region[data_region$scientificName == species]$year)),
+                    collapse = ", "),
       Location = "within",
-      Type = get_type_of_record(data_region[data_region$scientificName == species]$bibliographicCitation),
+      Type = get_type_of_record(
+        data_region[data_region$scientificName == species]$bibliographicCitation),
       NationalCoverage = national_coverage
     )
   }
@@ -421,13 +452,18 @@ species_within_polygon <- function(
         res_online <- tryCatch(
           get_taxon_by_id(fallback_id, server = country),
           error = function(e) {
-            message(sprintf("⚠️ API error for fallback ID %s (%s): %s", fallback_id, species, e$message))
+            message(sprintf("⚠️ API error for fallback ID %s (%s): %s",
+                            fallback_id, species, e$message))
             NULL
           }
         )
         if (!is.null(res_online)) taxon_online <- res_online$data
       } else {
-        if (verbose) message(sprintf("⚠️ Species '%s' could not be matched to any valid ID in the local taxa CSV.", species))
+        if (verbose) {
+          message(sprintf(
+            "⚠️ Species '%s' could not be matched to any valid ID in the local taxa CSV.",
+            species))
+        }
       }
     }
 
@@ -448,9 +484,11 @@ species_within_polygon <- function(
       RedListEu = get_red_list(level = "Europe", taxon_online$red_lists),
       RedListRS = get_red_list(level = "Serbia", taxon_online$red_lists),
       References = get_references(data_region[data_region$scientificName == species]),
-      Years = paste(sort(unique(data_region[data_region$scientificName == species]$year)), collapse = ", "),
+      Years = paste(sort(unique(data_region[data_region$scientificName == species]$year)),
+                    collapse = ", "),
       Location = "outside",
-      Type = get_type_of_record(data_region[data_region$scientificName == species]$bibliographicCitation),
+      Type = get_type_of_record(
+        data_region[data_region$scientificName == species]$bibliographicCitation),
       NationalCoverage = NA_character_
     )
   }
@@ -569,7 +607,6 @@ get_local_name <- function(name_string, locale = "en") {
   }
 }
 
-#' @export
 get_red_list <- function(data = NULL, level = "Europe") {
   if (is.null(data) || length(data) == 0) {
     return(NA_character_)
@@ -581,10 +618,9 @@ get_red_list <- function(data = NULL, level = "Europe") {
     }
   }
 
-  return(NA_character_)
+  NA_character_
 }
 
-#' @export
 get_bern_directive <- function(data = NULL) {
   if (is.null(data) || length(data) == 0) {
     return(NA_character_)
@@ -605,13 +641,12 @@ get_bern_directive <- function(data = NULL) {
   }
 
   if (length(matched_annexes) == 0) {
-    return(NA_character_)
+    NA_character_
   } else {
-    return(paste(matched_annexes, collapse = ", "))
+    paste(matched_annexes, collapse = ", ")
   }
 }
 
-#' @export
 get_habitats_directive <- function(data = NULL) {
   if (is.null(data) || length(data) == 0) {
     return(NA_character_)
@@ -630,13 +665,12 @@ get_habitats_directive <- function(data = NULL) {
   }
 
   if (length(matched_annexes) == 0) {
-    return(NA_character_)
+    NA_character_
   } else {
-    return(paste(matched_annexes, collapse = ", "))
+    paste(matched_annexes, collapse = ", ")
   }
 }
 
-#' @export
 get_cites_convention <- function(data = NULL) {
   if (is.null(data) || length(data) == 0) {
     return(NA_character_)
@@ -653,13 +687,12 @@ get_cites_convention <- function(data = NULL) {
   }
 
   if (length(matched_annexes) == 0) {
-    return(NA_character_)
+    NA_character_
   } else {
-    return(paste(matched_annexes, collapse = ", "))
+    paste(matched_annexes, collapse = ", ")
   }
 }
 
-#' @export
 get_cms_convention <- function(data = NULL) {
   if (is.null(data) || length(data) == 0) {
     return(NA_character_)
@@ -676,13 +709,12 @@ get_cms_convention <- function(data = NULL) {
   }
 
   if (length(matched_annexes) == 0) {
-    return(NA_character_)
+    NA_character_
   } else {
-    return(paste(matched_annexes, collapse = ", "))
+    paste(matched_annexes, collapse = ", ")
   }
 }
 
-#' @export
 get_birds_directive <- function(data = NULL) {
   if (is.null(data) || length(data) == 0) {
     return(NA_character_)
@@ -700,13 +732,12 @@ get_birds_directive <- function(data = NULL) {
   }
 
   if (length(matched_annexes) == 0) {
-    return(NA_character_)
+    NA_character_
   } else {
-    return(paste(matched_annexes, collapse = ", "))
+    paste(matched_annexes, collapse = ", ")
   }
 }
 
-#' @export
 get_protected_species <- function(data = NULL) {
   if (is.null(data) || length(data) == 0) {
     return(NA_character_)
@@ -723,9 +754,9 @@ get_protected_species <- function(data = NULL) {
   }
 
   if (length(matched_annexes) == 0) {
-    return(NA_character_)
+    NA_character_
   } else {
-    return(paste(matched_annexes, collapse = ", "))
+    paste(matched_annexes, collapse = ", ")
   }
 }
 
@@ -756,29 +787,28 @@ get_references <- function(dt) {
     num_authors <- length(authors_vector)
 
     if (num_authors == 0) {
-      return(NA_character_)
+      NA_character_
     } else if (num_authors > 3) {
       first_author_surname <- unlist(strsplit(authors_vector[1], ","))[1]
-      return(paste0(trimws(first_author_surname), " et al."))
+      paste0(trimws(first_author_surname), " et al.")
     } else if (num_authors == 2) {
       auth1 <- trimws(unlist(strsplit(authors_vector[1], ","))[1])
       auth2 <- trimws(unlist(strsplit(authors_vector[2], ","))[1])
-      return(paste(auth1, "&", auth2))
+      paste(auth1, "&", auth2)
     } else {
       if (num_authors == 1) {
         return(trimws(unlist(strsplit(authors_vector[1], ","))[1]))
       }
-      return(author_string)
+      author_string
     }
   }
 
   formatted_authors <- vapply(refs_dt$publication.authors, format_authors, character(1))
   refs_dt[, formatted_ref := paste(formatted_authors, publication.year)]
 
-  return(paste(sort(unique(refs_dt$formatted_ref)), collapse = ", "))
+  paste(sort(unique(refs_dt$formatted_ref)), collapse = ", ")
 }
 
-#' @export
 get_type_of_record <- function(citation_vector = NULL) {
   if (is.null(citation_vector) || length(citation_vector) == 0) {
     return(NA_character_)
@@ -788,12 +818,12 @@ get_type_of_record <- function(citation_vector = NULL) {
   has_field_data <- sum(is.na(citation_vector)) > 0
 
   if (has_literature && has_field_data) {
-    return("field and literature")
+    "field and literature"
   } else if (has_literature) {
-    return("literature")
+    "literature"
   } else if (has_field_data) {
-    return("field")
+    "field"
   } else {
-    return(NA_character_)
+    NA_character_
   }
 }

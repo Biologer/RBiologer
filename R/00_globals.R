@@ -1,4 +1,4 @@
-# The list of abailble servers
+# The list of available servers
 BIOLOGER_URLS <- c(
   "rs" = "https://biologer.rs/api",
   "hr" = "https://biologer.hr/api",
@@ -58,7 +58,8 @@ DWC_COLUMN_ORDER <- c(
 )
 
 atlas_code_map <- c(
-  "0"  = "Observed but suspected to be still on migration or to be summering non-breeder (Possible Breeding)",
+  "0"  = paste0("Observed but suspected to be still on migration or to be summering ",
+                "non-breeder (Possible Breeding)"),
   "1"  = "Observed in breeding season in possible nesting habitat (Possible Breeding)",
   "2"  = "Singing male(s) present (or breeding calls heard) in breeding season (Possible Breeding)",
   "3"  = "Pair observed in suitable nesting habitat in breeding season (Probable Breeding)",
@@ -71,7 +72,8 @@ atlas_code_map <- c(
   "10" = "Distraction-display or injury-feigning (Confirmed Breeding)",
   "11" = "Used nest or eggshells found (Confirmed Breeding)",
   "12" = "Recently fledged young or downy young (Confirmed Breeding)",
-  "13" = "Adults entering or leaving nest-site indicating occupied nest or adult seen incubating (Confirmed Breeding)",
+  "13" = paste0("Adults entering or leaving nest-site indicating occupied nest or ",
+                "adult seen incubating (Confirmed Breeding)"),
   "14" = "Adult carrying faecal sac or food for young (Confirmed Breeding)",
   "15" = "Nest containing eggs (Confirmed Breeding)",
   "16" = "Nest with young seen or heard (Confirmed Breeding)"
@@ -101,7 +103,11 @@ map_gbif_to_biologer <- function(gbif_raw) {
     tribe = NA_character_,
     subtribe = NA_character_,
     genus = if ("genus" %in% names(gbif_raw)) gbif_raw$genus else NA_character_,
-    specificEpithet = if ("specificEpithet" %in% names(gbif_raw)) gbif_raw$specificEpithet else NA_character_,
+    specificEpithet = if ("specificEpithet" %in% names(gbif_raw)) {
+      gbif_raw$specificEpithet
+    } else {
+      NA_character_
+    },
     scientificNameAuthorship = if ("scientificNameAuthorship" %in% names(gbif_raw)) {
       as.character(gbif_raw$scientificNameAuthorship)
     } else {
@@ -125,10 +131,18 @@ map_gbif_to_biologer <- function(gbif_raw) {
       NA_character_
     },
     previousIdentifications = NA_character_,
-    taxonRank = if ("taxonRank" %in% names(gbif_raw)) tolower(gbif_raw$taxonRank) else NA_character_,
+    taxonRank = if ("taxonRank" %in% names(gbif_raw)) {
+      tolower(gbif_raw$taxonRank)
+    } else {
+      NA_character_
+    },
     vernacularName = NA_character_,
     verbatimScientificName = NA_character_,
-    taxonomicStatus = if ("taxonomicStatus" %in% names(gbif_raw)) gbif_raw$taxonomicStatus else NA_character_,
+    taxonomicStatus = if ("taxonomicStatus" %in% names(gbif_raw)) {
+      gbif_raw$taxonomicStatus
+    } else {
+      NA_character_
+    },
     identifiedBy = {
       id_val <- if ("identifiedBy" %in% names(gbif_raw)) {
         as.character(gbif_raw$identifiedBy)
@@ -145,7 +159,11 @@ map_gbif_to_biologer <- function(gbif_raw) {
       )
     },
     dateIdentified = NA_character_,
-    basisOfRecord = if ("basisOfRecord" %in% names(gbif_raw)) gbif_raw$basisOfRecord else NA_character_,
+    basisOfRecord = if ("basisOfRecord" %in% names(gbif_raw)) {
+      gbif_raw$basisOfRecord
+    } else {
+      NA_character_
+    },
     `dcterms:type` = NA_character_,
     typeOfRecord = {
       bor <- if ("basisOfRecord" %in% names(gbif_raw)) {
@@ -171,7 +189,11 @@ map_gbif_to_biologer <- function(gbif_raw) {
       )
     },
     `dcterms:accessRights` = {
-      lic <- if ("license" %in% names(gbif_raw)) as.character(gbif_raw$license) else rep(NA_character_, nrow(gbif_raw))
+      lic <- if ("license" %in% names(gbif_raw)) {
+        as.character(gbif_raw$license)
+      } else {
+        rep(NA_character_, nrow(gbif_raw))
+      }
       ifelse(!is.na(lic) & lic != "", lic, NA_character_)
     },
     `dcterms:license` = if ("license" %in% names(gbif_raw)) gbif_raw$license else NA_character_,
@@ -224,7 +246,11 @@ map_gbif_to_biologer <- function(gbif_raw) {
         NA_character_
       }
     },
-    individualCount = if ("individualCount" %in% names(gbif_raw)) gbif_raw$individualCount else NA_integer_,
+    individualCount = if ("individualCount" %in% names(gbif_raw)) {
+      gbif_raw$individualCount
+    } else {
+      NA_integer_
+    },
     associatedMedia = NA_character_,
     habitat = NA_character_,
     substrate = NA_character_,

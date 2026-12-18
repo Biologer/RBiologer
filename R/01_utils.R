@@ -1,5 +1,4 @@
 #' @import jsonlite
-#' @import data.table
 #' @import curl
 #' @import sf
 #' @importFrom readr write_csv locale
@@ -65,7 +64,7 @@ get_storage_path <- function(package = "RBiologer") {
     dir.create(storage_path, recursive = TRUE)
   }
 
-  return(storage_path)
+  storage_path
 }
 
 #' Internal helper function to retrieve multiple environment variables based on a prefix
@@ -121,8 +120,10 @@ get_biologer_token <- function() {
 
 #' Extracts a specific vernacular name from the translations string based on the locale code.
 #'
-#' @param translations_string A character string containing locale-value pairs (e.g., "en=name|hr=ime").
-#' @param locale_code A character string specifying the locale key to extract (e.g., "en", "hr", "sr-Latn").
+#' @param translations_string A character string containing locale-value pairs
+#'   (e.g., "en=name|hr=ime").
+#' @param locale_code A character string specifying the locale key to extract
+#'   (e.g., "en", "hr", "sr-Latn").
 #' @return The extracted vernacular name (character string), or NA if the locale is not found.
 #' @export
 extract_translation <- function(translations_string, locale_code) {
@@ -309,5 +310,5 @@ sf_points_to_dt <- function(data, target_crs = 4326) {
   # Set column order
   data.table::setcolorder(dt, DWC_COLUMN_ORDER)
 
-  return(dt)
+  dt
 }
