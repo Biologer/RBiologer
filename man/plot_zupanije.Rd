@@ -2,57 +2,25 @@
 % Please edit documentation in R/05_biologer.R
 \name{plot_zupanije}
 \alias{plot_zupanije}
-\title{Plot Biologer Observations for Specific Zupanije}
+\title{Plot Observations Within Specific Regions (Deprecated Alias)}
 \usage{
-plot_zupanije(
-  fill = "taxon.name",
-  shape = NULL,
-  zupanija,
-  df,
-  title = NULL,
-  x_axis_label = NULL,
-  y_axis_label = NULL,
-  legend_fill_title = NULL,
-  legend_shape_title = NULL,
-  dot_size = 2,
-  layer_fill_color = "lightblue",
-  layer_border_color = "black",
-  layer_border_width = 0.5,
-  palette = "viridis"
-)
+plot_zupanije(fill = "taxon.name", shape = NULL, zupanija, df, ...)
 }
 \arguments{
 \item{fill}{Column name to use for coloring points. Default is "taxon.name".}
 
 \item{shape}{Column name to use for point shapes. Default is NULL (no shapes).}
 
-\item{zupanija}{Vector of Zupanija names to filter and plot.}
+\item{zupanija}{Vector of region names to filter and plot.}
 
 \item{df}{A dataframe containing decimalLongitude and decimalLatitude columns.}
 
-\item{title}{Plot title. Default is NULL (no title).}
-
-\item{x_axis_label}{X-axis label. Default is NULL (no label).}
-
-\item{y_axis_label}{Y-axis label. Default is NULL (no label).}
-
-\item{legend_fill_title}{Title for the fill legend. Default is NULL (no title).}
-
-\item{legend_shape_title}{Title for the shape legend. Default is NULL (no title).}
-
-\item{dot_size}{Size of the points. Default is 2.}
-
-\item{layer_fill_color}{Fill color for the map layer. Default is "lightblue".}
-
-\item{layer_border_color}{Border color for the map layer. Default is "black".}
-
-\item{layer_border_width}{Border width for the map layer. Default is 0.5.}
-
-\item{palette}{Color palette for points. Can be a predefined name or a custom named vector.}
+\item{...}{Additional arguments passed to \code{plot_regions}.}
 }
 \value{
-A ggplot object showing observations for the specified Zupanije.
+A ggplot object showing observations for the specified regions.
 }
 \description{
-Plots observations within one or more Zupanije based on coordinates and user specifications.
+Deprecated alias for \code{\link{plot_regions}}. Kept for backward
+compatibility; please use \code{plot_regions()} instead.
 }

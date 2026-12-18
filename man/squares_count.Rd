@@ -2,13 +2,14 @@
 % Please edit documentation in R/05_biologer.R
 \name{squares_count}
 \alias{squares_count}
-\title{Count Observations per EEA Grid Square}
+\title{Count Observations per Grid Square}
 \usage{
 squares_count(
   fill = "taxon.name",
   grid_type = c("1km", "10km"),
   square_id = NULL,
-  df
+  df,
+  country = "hr"
 )
 }
 \arguments{
@@ -18,11 +19,14 @@ observations per square.}
 
 \item{grid_type}{Which grid layer to use: \code{"1km"} or \code{"10km"}. Default is \code{"1km"}.}
 
-\item{square_id}{Optional vector of square IDs (e.g., \code{"10kmE459N247"}) to filter.
+\item{square_id}{Optional vector of square IDs (cell codes, e.g., \code{"E459N247"}) to filter.
 If not provided, all squares in the chosen grid layer will be included.}
 
 \item{df}{A data frame containing \strong{at least} \code{decimalLongitude},
 \code{decimalLatitude}, and any column specified by \code{fill}.}
+
+\item{country}{Character. Biologer country code ("rs", "me", "ba", "hr") used
+for the grid. Default is "hr".}
 }
 \value{
 A \code{data.frame} with counts for each square (identified by \code{cellcode})
@@ -34,7 +38,7 @@ and a \strong{TOTAL} row. Columns:
 }
 }
 \description{
-Counts the number of observations that fall within each EEA grid square (1×1 km or 10×10 km).
+Counts the number of observations that fall within each grid square (1×1 km or 10×10 km). Grids are generated programmatically (see \code{get_grid}) and clipped to the country borders, replacing the obsolete EEA shapefiles.
 }
 \examples{
 \dontrun{
@@ -50,7 +54,7 @@ obs <- data.frame(
 grid_counts <- squares_count(
   fill      = "taxon.name",
   grid_type = "10km",
-  square_id = c("10kmE459N247", "10kmE460N244"),
+  square_id = c("E459N247", "E460N244"),
   df        = obs
 )
 

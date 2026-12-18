@@ -18,7 +18,9 @@ plot_biologer(
   layer_fill_color = "lightblue",
   layer_border_color = "black",
   layer_border_width = 0.5,
-  palette = "viridis"
+  palette = "viridis",
+  country = "hr",
+  region_level = NULL
 )
 }
 \arguments{
@@ -26,7 +28,10 @@ plot_biologer(
 
 \item{shape}{Column name to use for point shapes. Default is NULL (no shapes).}
 
-\item{layer}{Map layer to use: "rh" for RH_2018.shp or "zupanije" for Zupanije.json.}
+\item{layer}{Map layer to use: "rh" or "country" for country borders, or
+"zupanije" or "regions" for sub-national administrative regions (županije,
+statistical regions, districts...). Layers are downloaded online from the
+Eurostat GISCO service via \pkg{giscoR}.}
 
 \item{df}{A dataframe containing Biologer data with decimalLongitude and decimalLatitude columns.}
 
@@ -49,11 +54,18 @@ plot_biologer(
 \item{layer_border_width}{Border width for the map layer. Default is 0.5.}
 
 \item{palette}{Color palette for points. Can be a predefined name or a custom named vector.}
+
+\item{country}{Character. Biologer country code ("rs", "me", "ba", "hr")
+used to download the map layer borders. Default is "hr".}
+
+\item{region_level}{Integer or NULL. NUTS level of the administrative
+regions to use when \code{layer} is "zupanije"/"regions". \code{NULL}
+selects the finest available level.}
 }
 \value{
 A ggplot object showing observations on the selected map layer.
 }
 \description{
 Plots latitude and longitude of observations from the Biologer dataframe (\code{df}) on
-either the RH_2018 or Zupanije map.
+country borders or administrative regions downloaded online from Eurostat GISCO.
 }

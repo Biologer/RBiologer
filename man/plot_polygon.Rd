@@ -10,7 +10,7 @@ plot_polygon(
   polygon_coords,
   df,
   layer = "zupanije",
-  zupanija = NULL,
+  regions = NULL,
   padding = 0,
   title = NULL,
   x_axis_label = NULL,
@@ -24,7 +24,9 @@ plot_polygon(
   polygon_fill_color = "orange",
   polygon_border_color = "red",
   polygon_border_width = 1,
-  palette = "viridis"
+  palette = "viridis",
+  country = "hr",
+  region_level = NULL
 )
 }
 \arguments{
@@ -38,9 +40,11 @@ with decimalLongitude and decimalLatitude columns.}
 \item{df}{A dataframe containing decimalLongitude and decimalLatitude columns, as well as
 any additional data for plotting.}
 
-\item{layer}{Map layer to use for the background: "rh" or "zupanije". Default is "zupanije".}
+\item{layer}{Map layer to use for the background: "rh"/"country" for country
+borders, or "zupanije"/"regions" for administrative regions. Default is
+"zupanije". Layers are downloaded online from Eurostat GISCO.}
 
-\item{zupanija}{Vector of Zupanija names to filter and plot. Default is NULL (plots all).}
+\item{regions}{Vector of region names to filter and plot. Default is NULL (plots all).}
 
 \item{padding}{Padding in meters around the polygon to adjust the map extent. Default is 0.}
 
@@ -70,6 +74,13 @@ any additional data for plotting.}
 
 \item{palette}{Color palette for points. Can be a predefined palette (e.g., "viridis")
 or a custom named vector. Default is "viridis".}
+
+\item{country}{Character. Biologer country code ("rs", "me", "ba", "hr") used
+to download the map layer borders. Default is "hr".}
+
+\item{region_level}{Integer or NULL. NUTS level of the administrative
+regions to use when \code{layer} is "zupanije"/"regions". \code{NULL}
+selects the finest available level.}
 }
 \value{
 A list containing two ggplot objects:

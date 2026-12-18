@@ -11,7 +11,7 @@ plot_squares(
   square_id = NULL,
   df,
   layer = "zupanije",
-  zupanija = NULL,
+  regions = NULL,
   padding = 0,
   title = NULL,
   x_axis_label = NULL,
@@ -25,7 +25,9 @@ plot_squares(
   grid_fill_color = "orange",
   grid_border_color = "red",
   grid_border_width = 1,
-  palette = "viridis"
+  palette = "viridis",
+  country = "hr",
+  region_level = NULL
 )
 }
 \arguments{
@@ -34,19 +36,23 @@ plot_squares(
 \item{shape}{Column name for point shapes. Default is NULL (no shapes). If provided, this
 column must exist in \code{df}; otherwise shape aesthetics are omitted.}
 
-\item{grid_type}{Which grid layer to use: "1km" or "10km". Default is "1km".}
+\item{grid_type}{Which grid layer to use: "1km" or "10km". Default is "1km".
+Grids are generated programmatically (see \code{get_grid}) and clipped to
+the country borders, replacing the obsolete EEA shapefiles.}
 
-\item{square_id}{A vector of square IDs to filter and plot
-(e.g., c("10kmE459N247", "10kmE460N244")).
+\item{square_id}{A vector of square IDs (cell codes) to filter and plot
+(e.g., c("E4596N2472", "E459N247")).
 Default is NULL (plots all squares in the chosen grid).}
 
 \item{df}{A data frame containing \strong{at least} \code{decimalLongitude} and
 \code{decimalLatitude} columns, plus any additional columns you want for
 \code{fill} or \code{shape}.}
 
-\item{layer}{Map layer to use for the background: "rh" or "zupanije". Default is "zupanije".}
+\item{layer}{Map layer to use for the background: "rh"/"country" for country
+borders, or "zupanije"/"regions" for administrative regions. Default is
+"zupanije". Layers are downloaded online from Eurostat GISCO.}
 
-\item{zupanija}{Vector of Zupanija names to filter and plot. Default is NULL (plots all).}
+\item{regions}{Vector of region names to filter and plot. Default is NULL (plots all).}
 
 \item{padding}{Padding in meters around the selected square(s) to adjust
 the map extent. Default is 0.}
@@ -77,6 +83,13 @@ the map extent. Default is 0.}
 
 \item{palette}{Color palette for points. Can be a predefined palette (e.g., "viridis", "plasma",
 "rainbow") or a custom named vector. Default is "viridis".}
+
+\item{country}{Character. Biologer country code ("rs", "me", "ba", "hr") used
+for the grid and map layer borders. Default is "hr".}
+
+\item{region_level}{Integer or NULL. NUTS level of the administrative
+regions to use when \code{layer} is "zupanije"/"regions". \code{NULL}
+selects the finest available level.}
 }
 \value{
 A list containing two ggplot objects:
@@ -107,10 +120,10 @@ single_10km <- plot_squares(
   fill               = "taxon.name",
   shape              = "shape_col",
   grid_type          = "10km",
-  square_id          = c("10kmE459N248"),
+  square_id          = c("E459N248"),
   df                 = my_data,
   layer              = "zupanije",
-  zupanija           = c("Zagreb"),
+  regions            = c("Grad Zagreb"),
   padding            = 5000,
   title              = "Single 10×10 km Square",
   x_axis_label       = "Longitude",

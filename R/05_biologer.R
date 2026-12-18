@@ -402,62 +402,106 @@ subset_biologer <- function(df = NULL, ...) {
 
 #############################################################
 
-#' Plot RH_2018 Shapefile
+#' Plot Country Borders
 #'
-#' Loads and plots the RH_2018 shapefile included in the package.
+#' Downloads country borders from the Eurostat GISCO service (via the
+#' \pkg{giscoR} package) and plots them. This replaces the obsolete
+#' \code{RH_2018.shp} file that was previously shipped with the package.
 #'
-#' @return A ggplot object showing the RH_2018 map.
+#' @param country Character. Biologer country code: "rs", "me", "ba" or "hr".
+#'   Default is "hr" for backward compatibility with the old Croatia-only
+#'   \code{plot_hr()}.
+#'
+#' @return A ggplot object showing the country map.
 #' @export
-plot_hr <- function() {
-  # Locate and load the shapefile
-  shapefile_path <- system.file("extdata", "RH_2018.shp", package = "RBiologer")
-  if (shapefile_path == "") stop("RH_2018 shapefile not found in the RBiologer package.")
-
-  rh_data <- sf::st_read(shapefile_path, quiet = TRUE)
+plot_country <- function(country = "hr") {
+  # Download country borders online from Eurostat GISCO
+  country_sf <- sf::st_as_sf(get_country_polygon(country = country))
 
   # Create the plot
-  ggplot(data = rh_data) +
+  ggplot(data = country_sf) +
     geom_sf(fill = "lightblue", color = "black") +
     theme_minimal()
 }
 
 
-#' Plot Zupanije JSON
+#' Plot Country Borders (Deprecated Alias)
 #'
-#' Loads and plots the Zupanije.json file included in the package.
+#' Deprecated alias for \code{\link{plot_country}}. Kept for backward
+#' compatibility; please use \code{plot_country()} instead.
 #'
-#' @return A ggplot object showing the Zupanije map.
+#' @param country Character. Biologer country code: "rs", "me", "ba" or "hr".
+#'
+#' @return A ggplot object showing the country map.
 #' @export
-plot_zupanija <- function() {
-  # Locate the GeoJSON file
-  json_path <- system.file("extdata", "zupanije.json", package = "RBiologer")
-  if (json_path == "") stop("Zupanije GeoJSON file not found in the RBiologer package.")
+plot_hr <- function(country = "hr") {
+  .Deprecated("plot_country", package = "RBiologer")
+  plot_country(country = country)
+}
 
-  # Read the GeoJSON
-  zupanije_sf <- sf::st_read(json_path, quiet = TRUE)
+
+#' Plot Administrative Regions of a Country
+#'
+#' Downloads sub-national administrative boundaries (županije in Croatia,
+#' statistical regions or districts in Serbia, entities in Bosnia and
+#' Herzegovina) from the Eurostat GISCO service via the \pkg{giscoR} package
+#' and plots them with labels. This replaces the obsolete \code{zupanije.json}
+#' file. For Montenegro, where GISCO publishes no sub-national units, the
+#' country border is shown as a single region.
+#'
+#' @param country Character. Biologer country code: "rs", "me", "ba" or "hr".
+#'   Default is "hr" for backward compatibility.
+#' @param level Integer or NULL. NUTS level to plot (e.g. 3 for Croatian
+#'   županije and Serbian districts, 2 for planning statistical regions).
+#'   \code{NULL} selects the finest available level.
+#'
+#' @return A ggplot object showing the administrative region map.
+#' @export
+plot_region <- function(country = "hr", level = NULL) {
+  # Download administrative regions online from Eurostat GISCO
+  regions_sf <- get_admin_regions(country = country, level = level)
 
   # Add region centroids for labeling
-  zupanije_sf$centroid <- sf::st_centroid(zupanije_sf$geometry)
-  centroids <- sf::st_coordinates(zupanije_sf$centroid)
-  zupanije_sf$lon <- centroids[, 1]
-  zupanije_sf$lat <- centroids[, 2]
+  regions_sf$centroid <- sf::st_centroid(regions_sf$geometry)
+  centroids <- sf::st_coordinates(regions_sf$centroid)
+  regions_sf$lon <- centroids[, 1]
+  regions_sf$lat <- centroids[, 2]
 
   # Plot with labels
-  ggplot(data = zupanije_sf) +
+  ggplot(data = regions_sf) +
     geom_sf(fill = "lightgreen", color = "darkgreen") +
     geom_text(aes(x = lon, y = lat, label = name), size = 2, color = "blue") +
     theme_minimal()
 }
 
 
+#' Plot Administrative Region Map (Deprecated Alias)
+#'
+#' Deprecated alias for \code{\link{plot_region}}. Kept for backward
+#' compatibility; please use \code{plot_region()} instead.
+#'
+#' @param country Character. Biologer country code: "rs", "me", "ba" or "hr".
+#' @param level Integer or NULL. NUTS level to plot.
+#'
+#' @return A ggplot object showing the administrative region map.
+#' @export
+plot_zupanija <- function(country = "hr", level = NULL) {
+  .Deprecated("plot_region", package = "RBiologer")
+  plot_region(country = country, level = level)
+}
+
+
 #' Plot Biologer Observations on a Map
 #'
 #' Plots latitude and longitude of observations from the Biologer dataframe (`df`) on
-#' either the RH_2018 or Zupanije map.
+#' country borders or administrative regions downloaded online from Eurostat GISCO.
 #'
 #' @param fill Column name to use for coloring points. Default is "taxon.name".
 #' @param shape Column name to use for point shapes. Default is NULL (no shapes).
-#' @param layer Map layer to use: "rh" for RH_2018.shp or "zupanije" for Zupanije.json.
+#' @param layer Map layer to use: "rh" or "country" for country borders, or
+#'   "zupanije" or "regions" for sub-national administrative regions (županije,
+#'   statistical regions, districts...). Layers are downloaded online from the
+#'   Eurostat GISCO service via \pkg{giscoR}.
 #' @param df A dataframe containing Biologer data with decimalLongitude and decimalLatitude columns.
 #' @param title Plot title. Default is NULL (no title).
 #' @param x_axis_label X-axis label. Default is NULL (no label).
@@ -469,6 +513,11 @@ plot_zupanija <- function() {
 #' @param layer_border_color Border color for the map layer. Default is "black".
 #' @param layer_border_width Border width for the map layer. Default is 0.5.
 #' @param palette Color palette for points. Can be a predefined name or a custom named vector.
+#' @param country Character. Biologer country code ("rs", "me", "ba", "hr")
+#'   used to download the map layer borders. Default is "hr".
+#' @param region_level Integer or NULL. NUTS level of the administrative
+#'   regions to use when \code{layer} is "zupanije"/"regions". \code{NULL}
+#'   selects the finest available level.
 #'
 #' @return A ggplot object showing observations on the selected map layer.
 #' @export
@@ -479,23 +528,24 @@ plot_biologer <- function(fill = "taxon.name", shape = NULL, layer = "rh", df,
                           layer_fill_color = "lightblue",
                           layer_border_color = "black",
                           layer_border_width = 0.5,
-                          palette = "viridis") {
+                          palette = "viridis",
+                          country = "hr",
+                          region_level = NULL) {
   # Remove rows with missing coordinates
   df <- df[!is.na(df$decimalLatitude) & !is.na(df$decimalLongitude), ]
   message(nrow(df), " rows remain after removing rows with missing latitude or longitude.")
 
-  # Load the selected map layer
+  # Load the selected map layer (downloaded online from Eurostat GISCO)
   map_layer <- NULL
-  if (layer == "rh") {
-    shapefile_path <- system.file("extdata", "RH_2018.shp", package = "RBiologer")
-    if (shapefile_path == "") stop("RH_2018 shapefile not found in the RBiologer package.")
-    map_layer <- sf::st_read(shapefile_path, quiet = TRUE)
-  } else if (layer == "zupanije") {
-    json_path <- system.file("extdata", "zupanije.json", package = "RBiologer")
-    if (json_path == "") stop("Zupanije GeoJSON file not found in the RBiologer package.")
-    map_layer <- sf::st_read(json_path, quiet = TRUE)
+  if (layer %in% c("rh", "country")) {
+    map_layer <- sf::st_as_sf(get_country_polygon(country = country))
+  } else if (layer %in% c("zupanije", "regions")) {
+    map_layer <- get_admin_regions(country = country, level = region_level)
   } else {
-    stop("Invalid layer specified. Use 'rh' for RH_2018 or 'zupanije'.")
+    stop(
+      "Invalid layer specified. Use 'rh'/'country' for country borders or ",
+      "'zupanije'/'regions' for administrative regions."
+    )
   }
 
   # Convert the Biologer data to an sf object
@@ -574,34 +624,43 @@ plot_biologer <- function(fill = "taxon.name", shape = NULL, layer = "rh", df,
 }
 
 
-#' Count Observations Per Zupanija
+#' Count Observations Per Administrative Region
 #'
-#' Counts the number of observations per Zupanija based on the coordinates of rows in the dataframe.
+#' Counts the number of observations per administrative region (županija in
+#' Croatia, statistical regions or districts in Serbia, entities in Bosnia and
+#' Herzegovina) based on the coordinates of rows in the dataframe. Regions are
+#' downloaded online from the Eurostat GISCO service via the \pkg{giscoR}
+#' package. For Montenegro, where GISCO publishes no sub-national units, the
+#' whole country is treated as a single region.
 #'
 #' @param fill Column name to group and count rows by. Default is "taxon.name".
 #' @param df A dataframe containing decimalLongitude and decimalLatitude columns.
-#' @param selected_zupanije Optional vector of županija names to filter by.
-#'   Default is NULL (all županije).
+#' @param selected_regions Optional vector of region names to filter by.
+#'   Default is NULL (all regions).
+#' @param country Character. Biologer country code ("rs", "me", "ba", "hr").
+#'   Default is "hr" for backward compatibility.
+#' @param level Integer or NULL. NUTS level of regions to use. NULL selects the
+#'   finest available level (3 for Croatia and Serbia, 2 for Bosnia and
+#'   Herzegovina).
 #'
-#' @return A dataframe with counts for each Zupanija and a TOTAL row.
+#' @return A dataframe with counts for each region and a TOTAL row.
 #' @export
-zupanije_biologer <- function(fill = "taxon.name", df, selected_zupanije = NULL) {
+region_counts <- function(fill = "taxon.name", df, selected_regions = NULL,
+                          country = "hr", level = NULL) {
   # Remove rows with missing coordinates
   df <- df[!is.na(df$decimalLatitude) & !is.na(df$decimalLongitude), ]
   message(nrow(df), " rows remain after removing rows with missing latitude or longitude.")
 
-  # Load Zupanije map layer
-  json_path <- system.file("extdata", "zupanije.json", package = "RBiologer")
-  if (json_path == "") stop("Zupanije GeoJSON file not found in the RBiologer package.")
-  zupanije_sf <- sf::st_read(json_path, quiet = TRUE)
+  # Download administrative regions online from Eurostat GISCO
+  regions_sf <- get_admin_regions(country = country, level = level)
 
-  # Filter županije if specified
-  if (!is.null(selected_zupanije)) {
-    if (!all(selected_zupanije %in% zupanije_sf$name)) {
-      invalid_zupanije <- selected_zupanije[!selected_zupanije %in% zupanije_sf$name]
-      stop("Invalid županija names: ", paste(invalid_zupanije, collapse = ", "))
+  # Filter regions if specified
+  if (!is.null(selected_regions)) {
+    if (!all(selected_regions %in% regions_sf$name)) {
+      invalid_regions <- selected_regions[!selected_regions %in% regions_sf$name]
+      stop("Invalid region names: ", paste(invalid_regions, collapse = ", "))
     }
-    zupanije_sf <- zupanije_sf[zupanije_sf$name %in% selected_zupanije, ]
+    regions_sf <- regions_sf[regions_sf$name %in% selected_regions, ]
   }
 
   # Convert the Biologer data to an sf object
@@ -612,10 +671,10 @@ zupanije_biologer <- function(fill = "taxon.name", df, selected_zupanije = NULL)
     remove = FALSE
   )
 
-  # Spatial join to find which Zupanija each point falls into
-  joined_data <- sf::st_join(df_sf, zupanije_sf, join = sf::st_within)
+  # Spatial join to find which region each point falls into
+  joined_data <- sf::st_join(df_sf, regions_sf, join = sf::st_within)
 
-  # Count rows per Zupanija and grouping variable
+  # Count rows per region and grouping variable
   if (fill == "none") {
     counts <- data.table::as.data.table(joined_data)[, .(count = .N), by = "name"]
     counts[, (fill) := "ALL"] # Add a default "ALL" column when no grouping
@@ -642,13 +701,40 @@ zupanije_biologer <- function(fill = "taxon.name", df, selected_zupanije = NULL)
 }
 
 
-#' Plot Biologer Observations for Specific Zupanije
+#' Count Observations Per Region (Deprecated Alias)
 #'
-#' Plots observations within one or more Zupanije based on coordinates and user specifications.
+#' Deprecated alias for \code{\link{region_counts}}. Kept for backward
+#' compatibility; please use \code{region_counts()} instead.
+#'
+#' @param fill Column name to group and count rows by. Default is "taxon.name".
+#' @param df A dataframe containing decimalLongitude and decimalLatitude columns.
+#' @param selected_zupanije Optional vector of region names to filter by.
+#' @param country Character. Biologer country code ("rs", "me", "ba", "hr").
+#' @param level Integer or NULL. NUTS level of regions to use.
+#'
+#' @return A dataframe with counts for each region and a TOTAL row.
+#' @export
+zupanije_biologer <- function(fill = "taxon.name", df, selected_zupanije = NULL,
+                              country = "hr", level = NULL) {
+  .Deprecated("region_counts", package = "RBiologer")
+  region_counts(
+    fill = fill, df = df,
+    selected_regions = selected_zupanije,
+    country = country, level = level
+  )
+}
+
+
+#' Plot Biologer Observations Within Specific Administrative Regions
+#'
+#' Plots observations within one or more administrative regions (županije,
+#' statistical regions, districts...) based on coordinates and user
+#' specifications. Regions are downloaded online from the Eurostat GISCO
+#' service via the \pkg{giscoR} package.
 #'
 #' @param fill Column name to use for coloring points. Default is "taxon.name".
 #' @param shape Column name to use for point shapes. Default is NULL (no shapes).
-#' @param zupanija Vector of Zupanija names to filter and plot.
+#' @param regions Vector of region names to filter and plot.
 #' @param df A dataframe containing decimalLongitude and decimalLatitude columns.
 #' @param title Plot title. Default is NULL (no title).
 #' @param x_axis_label X-axis label. Default is NULL (no label).
@@ -660,29 +746,33 @@ zupanije_biologer <- function(fill = "taxon.name", df, selected_zupanije = NULL)
 #' @param layer_border_color Border color for the map layer. Default is "black".
 #' @param layer_border_width Border width for the map layer. Default is 0.5.
 #' @param palette Color palette for points. Can be a predefined name or a custom named vector.
+#' @param country Character. Biologer country code ("rs", "me", "ba", "hr").
+#'   Default is "hr" for backward compatibility.
+#' @param level Integer or NULL. NUTS level of regions to use. NULL selects the
+#'   finest available level.
 #'
-#' @return A ggplot object showing observations for the specified Zupanije.
+#' @return A ggplot object showing observations for the specified regions.
 #' @export
-plot_zupanije <- function(fill = "taxon.name", shape = NULL, zupanija, df,
+plot_regions <- function(fill = "taxon.name", shape = NULL, regions, df,
                           title = NULL, x_axis_label = NULL, y_axis_label = NULL,
                           legend_fill_title = NULL, legend_shape_title = NULL,
                           dot_size = 2,
                           layer_fill_color = "lightblue",
                           layer_border_color = "black",
                           layer_border_width = 0.5,
-                          palette = "viridis") {
+                          palette = "viridis",
+                          country = "hr",
+                          level = NULL) {
   # Remove rows with missing coordinates
   df <- df[!is.na(df$decimalLatitude) & !is.na(df$decimalLongitude), ]
   message(nrow(df), " rows remain after removing rows with missing latitude or longitude.")
 
-  # Load Zupanije map layer
-  json_path <- system.file("extdata", "zupanije.json", package = "RBiologer")
-  if (json_path == "") stop("Zupanije GeoJSON file not found in the RBiologer package.")
-  zupanije_sf <- sf::st_read(json_path, quiet = TRUE)
+  # Download administrative regions online from Eurostat GISCO
+  regions_sf <- get_admin_regions(country = country, level = level)
 
-  # Filter for the selected Zupanije
-  zupanije_filtered <- zupanije_sf[zupanije_sf$name %in% zupanija, ]
-  if (nrow(zupanije_filtered) == 0) stop("None of the specified Zupanije were found.")
+  # Filter for the selected regions
+  regions_filtered <- regions_sf[regions_sf$name %in% regions, ]
+  if (nrow(regions_filtered) == 0) stop("None of the specified regions were found.")
 
   # Convert the Biologer data to an sf object
   df_sf <- sf::st_as_sf(
@@ -692,14 +782,14 @@ plot_zupanije <- function(fill = "taxon.name", shape = NULL, zupanija, df,
     remove = FALSE
   )
 
-  # Transform Biologer data to match the CRS of the Zupanija map layer
-  df_sf <- sf::st_transform(df_sf, crs = sf::st_crs(zupanije_sf))
+  # Transform Biologer data to match the CRS of the region map layer
+  df_sf <- sf::st_transform(df_sf, crs = sf::st_crs(regions_sf))
 
-  # Spatial join to filter points within the selected Zupanije
-  points_in_zupanije <- sf::st_join(df_sf, zupanije_filtered, join = sf::st_within, left = FALSE)
+  # Spatial join to filter points within the selected regions
+  points_in_regions <- sf::st_join(df_sf, regions_filtered, join = sf::st_within, left = FALSE)
 
   # Generate a dynamic palette if needed
-  unique_fill_values <- unique(points_in_zupanije[[fill]])
+  unique_fill_values <- unique(points_in_regions[[fill]])
   if (is.character(palette) && !is.null(names(palette))) {
     # Custom palette provided
     if (!all(unique_fill_values %in% names(palette))) {
@@ -727,13 +817,13 @@ plot_zupanije <- function(fill = "taxon.name", shape = NULL, zupanija, df,
   # Build the ggplot
   p <- ggplot() +
     geom_sf(
-      data = zupanije_filtered,
+      data = regions_filtered,
       fill = layer_fill_color,
       color = layer_border_color,
       linewidth = layer_border_width
     ) +
     geom_sf(
-      data = points_in_zupanije,
+      data = points_in_regions,
       aes(color = .data[[fill]], shape = if (is.null(shape)) NULL else .data[[shape]]),
       size = dot_size
     ) +
@@ -762,6 +852,25 @@ plot_zupanije <- function(fill = "taxon.name", shape = NULL, zupanija, df,
   p
 }
 
+#' Plot Observations Within Specific Regions (Deprecated Alias)
+#'
+#' Deprecated alias for \code{\link{plot_regions}}. Kept for backward
+#' compatibility; please use \code{plot_regions()} instead.
+#'
+#' @param fill Column name to use for coloring points. Default is "taxon.name".
+#' @param shape Column name to use for point shapes. Default is NULL (no shapes).
+#' @param zupanija Vector of region names to filter and plot.
+#' @param df A dataframe containing decimalLongitude and decimalLatitude columns.
+#' @param ... Additional arguments passed to \code{plot_regions}.
+#'
+#' @return A ggplot object showing observations for the specified regions.
+#' @export
+plot_zupanije <- function(fill = "taxon.name", shape = NULL, zupanija, df, ...) {
+  .Deprecated("plot_regions", package = "RBiologer")
+  plot_regions(fill = fill, shape = shape, regions = zupanija, df = df, ...)
+}
+
+
 #################################### 3
 #' Plot Observations Within a Polygon
 #'
@@ -774,8 +883,10 @@ plot_zupanije <- function(fill = "taxon.name", shape = NULL, zupanija, df,
 #'   with decimalLongitude and decimalLatitude columns.
 #' @param df A dataframe containing decimalLongitude and decimalLatitude columns, as well as
 #'   any additional data for plotting.
-#' @param layer Map layer to use for the background: "rh" or "zupanije". Default is "zupanije".
-#' @param zupanija Vector of Zupanija names to filter and plot. Default is NULL (plots all).
+#' @param layer Map layer to use for the background: "rh"/"country" for country
+#'   borders, or "zupanije"/"regions" for administrative regions. Default is
+#'   "zupanije". Layers are downloaded online from Eurostat GISCO.
+#' @param regions Vector of region names to filter and plot. Default is NULL (plots all).
 #' @param padding Padding in meters around the polygon to adjust the map extent. Default is 0.
 #' @param title Title for the plot with observations. Default is NULL.
 #' @param x_axis_label Label for the X-axis. Default is NULL.
@@ -791,6 +902,11 @@ plot_zupanije <- function(fill = "taxon.name", shape = NULL, zupanija, df,
 #' @param polygon_border_width Border width for the polygon. Default is 1.
 #' @param palette Color palette for points. Can be a predefined palette (e.g., "viridis")
 #' or a custom named vector. Default is "viridis".
+#' @param country Character. Biologer country code ("rs", "me", "ba", "hr") used
+#'   to download the map layer borders. Default is "hr".
+#' @param region_level Integer or NULL. NUTS level of the administrative
+#'   regions to use when \code{layer} is "zupanije"/"regions". \code{NULL}
+#'   selects the finest available level.
 #'
 #' @return A list containing two ggplot objects:
 #'   - `plot_with_points`: Plot showing the observations within the polygon.
@@ -801,7 +917,7 @@ plot_polygon <- function(fill = "taxon.name",
                          polygon_coords,
                          df,
                          layer = "zupanije",
-                         zupanija = NULL,
+                         regions = NULL,
                          padding = 0,
                          title = NULL,
                          x_axis_label = NULL,
@@ -815,7 +931,9 @@ plot_polygon <- function(fill = "taxon.name",
                          polygon_fill_color = "orange",
                          polygon_border_color = "red",
                          polygon_border_width = 1,
-                         palette = "viridis") {
+                         palette = "viridis",
+                         country = "hr",
+                         region_level = NULL) {
   # Handle single polygon or list of polygons
   if (inherits(polygon_coords, "data.frame")) {
     polygon_coords_list <- list(polygon_coords)
@@ -869,25 +987,21 @@ plot_polygon <- function(fill = "taxon.name",
     remove = FALSE
   )
 
-  # Load the requested map layer
-  if (layer == "rh") {
-    shapefile_path <- system.file("extdata", "RH_2018.shp", package = "RBiologer")
-    if (shapefile_path == "") stop("RH_2018 shapefile not found in the RBiologer package.")
-    map_layer <- sf::st_read(shapefile_path, quiet = TRUE)
-  } else if (layer == "zupanije") {
-    json_path <- system.file("extdata", "zupanije.json", package = "RBiologer")
-    if (json_path == "") stop("Zupanije GeoJSON file not found in the RBiologer package.")
-    map_layer <- sf::st_read(json_path, quiet = TRUE)
+  # Load the requested map layer (downloaded online from Eurostat GISCO)
+  if (layer %in% c("rh", "country")) {
+    map_layer <- sf::st_as_sf(get_country_polygon(country = country))
+  } else if (layer %in% c("zupanije", "regions")) {
+    map_layer <- get_admin_regions(country = country, level = region_level)
 
-    # Filter if specific zupanija is provided
-    if (!is.null(zupanija)) {
-      map_layer <- map_layer[map_layer$name %in% zupanija, ]
+    # Filter if specific regions are provided
+    if (!is.null(regions)) {
+      map_layer <- map_layer[map_layer$name %in% regions, ]
       if (nrow(map_layer) == 0) {
-        stop("None of the specified Zupanija names were found in the map layer.")
+        stop("None of the specified region names were found in the map layer.")
       }
     }
   } else {
-    stop("Invalid layer. Use 'rh' or 'zupanije'.")
+    stop("Invalid layer. Use 'rh'/'country' or 'zupanije'/'regions'.")
   }
 
   # Ensure map layer has correct CRS
@@ -1090,14 +1204,18 @@ polygon_counts <- function(fill = "taxon.name", polygon_coords, polygon_names = 
 #' @param shape Column name for point shapes. Default is NULL (no shapes). If provided, this
 #'   column must exist in \code{df}; otherwise shape aesthetics are omitted.
 #' @param grid_type Which grid layer to use: "1km" or "10km". Default is "1km".
-#' @param square_id A vector of square IDs to filter and plot
-#'   (e.g., c("10kmE459N247", "10kmE460N244")).
+#'   Grids are generated programmatically (see \code{get_grid}) and clipped to
+#'   the country borders, replacing the obsolete EEA shapefiles.
+#' @param square_id A vector of square IDs (cell codes) to filter and plot
+#'   (e.g., c("E4596N2472", "E459N247")).
 #'   Default is NULL (plots all squares in the chosen grid).
 #' @param df A data frame containing \strong{at least} `decimalLongitude` and
 #'   `decimalLatitude` columns, plus any additional columns you want for
 #'   \code{fill} or \code{shape}.
-#' @param layer Map layer to use for the background: "rh" or "zupanije". Default is "zupanije".
-#' @param zupanija Vector of Zupanija names to filter and plot. Default is NULL (plots all).
+#' @param layer Map layer to use for the background: "rh"/"country" for country
+#'   borders, or "zupanije"/"regions" for administrative regions. Default is
+#'   "zupanije". Layers are downloaded online from Eurostat GISCO.
+#' @param regions Vector of region names to filter and plot. Default is NULL (plots all).
 #' @param padding Padding in meters around the selected square(s) to adjust
 #'   the map extent. Default is 0.
 #' @param title Title for the plot with observations. Default is NULL.
@@ -1114,6 +1232,11 @@ polygon_counts <- function(fill = "taxon.name", polygon_coords, polygon_names = 
 #' @param grid_border_width Border width for the selected grid squares. Default is 1.
 #' @param palette Color palette for points. Can be a predefined palette (e.g., "viridis", "plasma",
 #'   "rainbow") or a custom named vector. Default is "viridis".
+#' @param country Character. Biologer country code ("rs", "me", "ba", "hr") used
+#'   for the grid and map layer borders. Default is "hr".
+#' @param region_level Integer or NULL. NUTS level of the administrative
+#'   regions to use when \code{layer} is "zupanije"/"regions". \code{NULL}
+#'   selects the finest available level.
 #'
 #' @return A list containing two ggplot objects:
 #'   \itemize{
@@ -1139,10 +1262,10 @@ polygon_counts <- function(fill = "taxon.name", polygon_coords, polygon_names = 
 #'   fill               = "taxon.name",
 #'   shape              = "shape_col",
 #'   grid_type          = "10km",
-#'   square_id          = c("10kmE459N248"),
+#'   square_id          = c("E459N248"),
 #'   df                 = my_data,
 #'   layer              = "zupanije",
-#'   zupanija           = c("Zagreb"),
+#'   regions            = c("Grad Zagreb"),
 #'   padding            = 5000,
 #'   title              = "Single 10×10 km Square",
 #'   x_axis_label       = "Longitude",
@@ -1169,7 +1292,7 @@ plot_squares <- function(fill = "taxon.name",
                          square_id = NULL,
                          df,
                          layer = "zupanije",
-                         zupanija = NULL,
+                         regions = NULL,
                          padding = 0,
                          title = NULL,
                          x_axis_label = NULL,
@@ -1183,32 +1306,16 @@ plot_squares <- function(fill = "taxon.name",
                          grid_fill_color = "orange",
                          grid_border_color = "red",
                          grid_border_width = 1,
-                         palette = "viridis") {
+                         palette = "viridis",
+                         country = "hr",
+                         region_level = NULL) {
   grid_type <- match.arg(grid_type)
 
   #------------------------------------------------------------------------
-  # 1) Load the EEA grid shapefile (with × in filenames) from your package
+  # 1) Generate the grid (1km or 10km) clipped to the country borders
   #------------------------------------------------------------------------
-  if (grid_type == "1km") {
-    grid_path <- system.file("extdata", "EEA_mreza", "RH_EEA_1×1km.shp", package = "RBiologer")
-    if (grid_path == "") {
-      stop("1×1 km EEA shapefile not found in the RBiologer package.")
-    }
-  } else {
-    grid_path <- system.file("extdata", "EEA_mreza", "RH_EEA_10×10km.shp", package = "RBiologer")
-    if (grid_path == "") {
-      stop("10×10 km EEA shapefile not found in the RBiologer package.")
-    }
-  }
-  grid_layer <- sf::st_read(grid_path, quiet = TRUE)
-
-  # Rename CellCode -> cellcode if needed
-  if ("CellCode" %in% names(grid_layer) && !"cellcode" %in% names(grid_layer)) {
-    names(grid_layer)[names(grid_layer) == "CellCode"] <- "cellcode"
-  }
-
-  # Make sure grid layer is in WGS84
-  grid_layer <- sf::st_transform(grid_layer, crs = 4326)
+  cell_km <- if (grid_type == "1km") 1 else 10
+  grid_layer <- get_grid(country = country, cell_km = cell_km)
 
   #------------------------------------------------------------------------
   # 2) Filter squares if square_id provided; else all squares
@@ -1258,29 +1365,21 @@ plot_squares <- function(fill = "taxon.name",
   )
 
   #------------------------------------------------------------------------
-  # 5) Load the map layer (rh or zupanije), filter by zupanija if needed
+  # 5) Load the map layer (country or regions), filter by regions if needed
   #------------------------------------------------------------------------
-  if (layer == "rh") {
-    shapefile_path <- system.file("extdata", "RH_2018.shp", package = "RBiologer")
-    if (shapefile_path == "") {
-      stop("RH_2018 shapefile not found in the RBiologer package.")
-    }
-    map_layer <- sf::st_read(shapefile_path, quiet = TRUE)
-  } else if (layer == "zupanije") {
-    json_path <- system.file("extdata", "zupanije.json", package = "RBiologer")
-    if (json_path == "") {
-      stop("Zupanije GeoJSON file not found in the RBiologer package.")
-    }
-    map_layer <- sf::st_read(json_path, quiet = TRUE)
+  if (layer %in% c("rh", "country")) {
+    map_layer <- sf::st_as_sf(get_country_polygon(country = country))
+  } else if (layer %in% c("zupanije", "regions")) {
+    map_layer <- get_admin_regions(country = country, level = region_level)
 
-    if (!is.null(zupanija)) {
-      map_layer <- map_layer[map_layer$name %in% zupanija, ]
+    if (!is.null(regions)) {
+      map_layer <- map_layer[map_layer$name %in% regions, ]
       if (nrow(map_layer) == 0) {
-        stop("None of the specified Zupanija names were found in the map layer.")
+        stop("None of the specified region names were found in the map layer.")
       }
     }
   } else {
-    stop("Invalid layer. Use 'rh' or 'zupanije'.")
+    stop("Invalid layer. Use 'rh'/'country' or 'zupanije'/'regions'.")
   }
 
   map_layer <- sf::st_transform(map_layer, crs = 4326)
@@ -1412,18 +1511,20 @@ plot_squares <- function(fill = "taxon.name",
 
 
 ########################################
-#' Count Observations per EEA Grid Square
+#' Count Observations per Grid Square
 #'
-#' Counts the number of observations that fall within each EEA grid square (1×1 km or 10×10 km).
+#' Counts the number of observations that fall within each grid square (1×1 km or 10×10 km). Grids are generated programmatically (see \code{get_grid}) and clipped to the country borders, replacing the obsolete EEA shapefiles.
 #'
 #' @param fill Character. Column name to group and count rows by. Default is `"taxon.name"`.
 #'   If you set \code{fill = "none"}, it won't group by any column and will count total
 #'   observations per square.
 #' @param grid_type Which grid layer to use: `"1km"` or `"10km"`. Default is `"1km"`.
-#' @param square_id Optional vector of square IDs (e.g., \code{"10kmE459N247"}) to filter.
+#' @param square_id Optional vector of square IDs (cell codes, e.g., \code{"E459N247"}) to filter.
 #'   If not provided, all squares in the chosen grid layer will be included.
 #' @param df A data frame containing \strong{at least} \code{decimalLongitude},
 #'   \code{decimalLatitude}, and any column specified by \code{fill}.
+#' @param country Character. Biologer country code ("rs", "me", "ba", "hr") used
+#'   for the grid. Default is "hr".
 #'
 #' @return A \code{data.frame} with counts for each square (identified by \code{cellcode})
 #'   and a \strong{TOTAL} row. Columns:
@@ -1449,7 +1550,7 @@ plot_squares <- function(fill = "taxon.name",
 #' grid_counts <- squares_count(
 #'   fill      = "taxon.name",
 #'   grid_type = "10km",
-#'   square_id = c("10kmE459N247", "10kmE460N244"),
+#'   square_id = c("E459N247", "E460N244"),
 #'   df        = obs
 #' )
 #'
@@ -1472,34 +1573,17 @@ plot_squares <- function(fill = "taxon.name",
 squares_count <- function(fill = "taxon.name",
                           grid_type = c("1km", "10km"),
                           square_id = NULL,
-                          df) {
+                          df,
+                          country = "hr") {
   grid_type <- match.arg(grid_type)
 
   # 1) Remove rows with missing lat/long in the observation data
   df <- df[!is.na(df$decimalLatitude) & !is.na(df$decimalLongitude), ]
   message(nrow(df), " rows remain after removing rows with missing latitude or longitude.")
 
-  # 2) Load the requested EEA grid (1km or 10km) from your package
-  if (grid_type == "1km") {
-    grid_path <- system.file("extdata", "EEA_mreza", "RH_EEA_1×1km.shp", package = "RBiologer")
-    if (grid_path == "") {
-      stop("1×1 km EEA shapefile not found in the RBiologer package.")
-    }
-  } else {
-    grid_path <- system.file("extdata", "EEA_mreza", "RH_EEA_10×10km.shp", package = "RBiologer")
-    if (grid_path == "") {
-      stop("10×10 km EEA shapefile not found in the RBiologer package.")
-    }
-  }
-  squares_sf <- sf::st_read(grid_path, quiet = TRUE)
-
-  # Rename CellCode -> cellcode if needed
-  if ("CellCode" %in% names(squares_sf) && !"cellcode" %in% names(squares_sf)) {
-    names(squares_sf)[names(squares_sf) == "CellCode"] <- "cellcode"
-  }
-
-  # Make sure squares are in WGS84
-  squares_sf <- sf::st_transform(squares_sf, crs = 4326)
+  # 2) Generate the requested grid (1km or 10km) clipped to the country borders
+  cell_km <- if (grid_type == "1km") 1 else 10
+  squares_sf <- get_grid(country = country, cell_km = cell_km)
 
   # 3) Optionally filter squares by square_id
   if (!is.null(square_id)) {

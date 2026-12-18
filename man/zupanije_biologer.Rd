@@ -2,21 +2,31 @@
 % Please edit documentation in R/05_biologer.R
 \name{zupanije_biologer}
 \alias{zupanije_biologer}
-\title{Count Observations Per Zupanija}
+\title{Count Observations Per Region (Deprecated Alias)}
 \usage{
-zupanije_biologer(fill = "taxon.name", df, selected_zupanije = NULL)
+zupanije_biologer(
+  fill = "taxon.name",
+  df,
+  selected_zupanije = NULL,
+  country = "hr",
+  level = NULL
+)
 }
 \arguments{
 \item{fill}{Column name to group and count rows by. Default is "taxon.name".}
 
 \item{df}{A dataframe containing decimalLongitude and decimalLatitude columns.}
 
-\item{selected_zupanije}{Optional vector of županija names to filter by.
-Default is NULL (all županije).}
+\item{selected_zupanije}{Optional vector of region names to filter by.}
+
+\item{country}{Character. Biologer country code ("rs", "me", "ba", "hr").}
+
+\item{level}{Integer or NULL. NUTS level of regions to use.}
 }
 \value{
-A dataframe with counts for each Zupanija and a TOTAL row.
+A dataframe with counts for each region and a TOTAL row.
 }
 \description{
-Counts the number of observations per Zupanija based on the coordinates of rows in the dataframe.
+Deprecated alias for \code{\link{region_counts}}. Kept for backward
+compatibility; please use \code{region_counts()} instead.
 }

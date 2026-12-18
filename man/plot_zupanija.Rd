@@ -2,13 +2,19 @@
 % Please edit documentation in R/05_biologer.R
 \name{plot_zupanija}
 \alias{plot_zupanija}
-\title{Plot Zupanije JSON}
+\title{Plot Administrative Region Map (Deprecated Alias)}
 \usage{
-plot_zupanija()
+plot_zupanija(country = "hr", level = NULL)
+}
+\arguments{
+\item{country}{Character. Biologer country code: "rs", "me", "ba" or "hr".}
+
+\item{level}{Integer or NULL. NUTS level to plot.}
 }
 \value{
-A ggplot object showing the Zupanije map.
+A ggplot object showing the administrative region map.
 }
 \description{
-Loads and plots the Zupanije.json file included in the package.
+Deprecated alias for \code{\link{plot_region}}. Kept for backward
+compatibility; please use \code{plot_region()} instead.
 }

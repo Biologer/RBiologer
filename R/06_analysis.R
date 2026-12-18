@@ -321,18 +321,12 @@ species_within_polygon <- function(polygon = NULL,
     crs = "EPSG:4326"
   )
 
-  # Get the Country and create 1×1 km grid
-  country_sf <- get_country_polygon(country = country)
-  country_sf_laea <- terra::project(country_sf, "EPSG:3035")
-  grid_raster <- terra::rast(country_sf_laea, res = 1000)
-  grid_all <- terra::as.polygons(grid_raster, values = FALSE)
-  grid_clipped <- terra::intersect(grid_all, country_sf_laea)
-  grid_final <- terra::project(grid_clipped, "EPSG:4326")
-  grid_final$grid_cell_id <- seq_along(grid_final)
+  # Get the Country and create the 1×1 km grid with EEA-style cell codes
+  grid_final <- terra::vect(get_grid(country = country, cell_km = 1))
   biologer_vect$grid_cell_id <- terra::extract(
     grid_final,
     biologer_vect
-  )$grid_cell_id
+  )$cellcode
 
   # Get the data from the polygons
   data_area <- biologer_vect[study_area_buffer, ]
@@ -637,6 +631,191 @@ get_country_polygon <- function(country = "all") {
   }
 
   terra_borders
+}
+
+#' Get Administrative Regions of a Biologer Country
+#'
+#' Downloads sub-national administrative boundaries (NUTS-like statistical
+#' units) for one of the Biologer countries from the Eurostat GISCO service
+#' via the \pkg{giscoR} package. Verified coverage with GISCO 2024 data:
+#' \itemize{
+#'   \item Croatia (\code{"hr"}): level 3 = 21 županije (counties),
+#'     level 2 = 4 planning statistical regions.
+#'   \item Serbia (\code{"rs"}): level 3 = 25 districts (okruzi),
+#'     level 2 = 4 planning regions.
+#'   \item Bosnia and Herzegovina (\code{"ba"}): level 2 = Federation of
+#'     BiH, Republika Srpska and Brčko District.
+#'   \item Montenegro (\code{"me"}): no sub-national units are published in
+#'     GISCO, so the country border is returned as a single region.
+#' }
+#'
+#' @param country Character. Biologer country code: "rs", "me", "ba" or "hr".
+#' @param level Integer or NULL. NUTS level to extract (1--3). If \code{NULL},
+#'   the finest available sub-national level is used.
+#' @param verbose Logical. Print informative messages? Default \code{TRUE}.
+#'
+#' @return An \code{sf} data frame with columns \code{id} (NUTS code),
+#'   \code{name} (Latin-script region name) and \code{level}, in EPSG:4326.
+#'
+#' @export
+#'
+#' @importFrom giscoR gisco_get_nuts
+#'
+#' @examples
+#' \dontrun{
+#' # Croatian županije (NUTS level 3)
+#' zupanije <- get_admin_regions("hr")
+#'
+#' # Serbian planning regions (NUTS level 2)
+#' regions_rs <- get_admin_regions("rs", level = 2)
+#' }
+get_admin_regions <- function(country = "hr", level = NULL, verbose = TRUE) {
+  if (!requireNamespace("giscoR", quietly = TRUE)) {
+    stop("Package 'giscoR' is required. Please install it.", call. = FALSE)
+  }
+
+  if (length(country) != 1L || is.na(country) || !(tolower(country) %in% names(COUNTRY_CODE))) {
+    stop(
+      "Invalid country. Valid codes are: ", paste(names(COUNTRY_CODE), collapse = ", "),
+      call. = FALSE
+    )
+  }
+  country <- tolower(country)
+
+  nuts <- giscoR::gisco_get_nuts(country = toupper(country), year = 2024, verbose = verbose)
+
+  # Some countries (e.g. Montenegro) publish only country-level "units" at
+  # every NUTS level; exclude rows that merely repeat the country itself.
+  # trimws() is needed because GISCO names may carry trailing whitespace.
+  country_nuts_name <- trimws(nuts$NUTS_NAME[nuts$LEVL_CODE == 0][1])
+  if (is.na(country_nuts_name)) country_nuts_name <- trimws(nuts$NUTS_NAME[1])
+  nuts <- nuts[nuts$LEVL_CODE > 0, ]
+  nuts <- nuts[is.na(nuts$NUTS_NAME) | trimws(nuts$NUTS_NAME) != country_nuts_name, ]
+
+  sub_levels <- sort(unique(nuts$LEVL_CODE))
+
+  # Countries without sub-national GISCO units (e.g. Montenegro):
+  # fall back to the country border as a single region
+  if (length(sub_levels) == 0) {
+    if (verbose) {
+      message(sprintf(paste0(
+        "No sub-national administrative units are published in GISCO for '%s' ",
+        "(%s). Returning the country border as a single region."
+      ), country, unname(COUNTRY_CODE[[country]])))
+    }
+    country_sf <- sf::st_as_sf(get_country_polygon(country = country))
+    country_sf$id <- toupper(country)
+    country_sf$name <- unname(COUNTRY_CODE[[country]])
+    country_sf$level <- 0L
+    return(country_sf[, c("id", "name", "level", "geometry")])
+  }
+
+  if (is.null(level)) {
+    level <- max(sub_levels)
+  } else if (!(level %in% sub_levels)) {
+    stop(
+      sprintf(
+        "NUTS level %s is not available for '%s'. Available sub-national levels: %s",
+        level, country, paste(sub_levels, collapse = ", ")
+      ),
+      call. = FALSE
+    )
+  }
+
+  sel <- nuts[nuts$LEVL_CODE == level, ]
+  if (nrow(sel) == 0) {
+    stop(
+      sprintf("No administrative units found at NUTS level %s for '%s'.", level, country),
+      call. = FALSE
+    )
+  }
+
+  # Prefer Latin-script names when available (e.g. for Serbia)
+  name_col <- if ("NAME_LATN" %in% names(sel) &&
+    any(!is.na(sel$NAME_LATN) & nzchar(sel$NAME_LATN))) {
+    "NAME_LATN"
+  } else {
+    "NUTS_NAME"
+  }
+
+  out <- sel[, c("NUTS_ID", name_col, "LEVL_CODE", "geometry")]
+  names(out) <- c("id", "name", "level", "geometry")
+  out
+}
+
+#' Generate a Square Grid Clipped to a Country Border
+#'
+#' Creates a regular square grid (by default 1×1 km, but 10×10 km or any other
+#' cell size can be generated) clipped to the borders of one of the Biologer
+#' countries. The grid is built in the EPSG:3035 (Lambert Azimuthal Equal-Area
+#' Europe) projection -- the same reference system used by the EEA grid -- and
+#' each cell is identified by an EEA-style code derived from its south-west
+#' corner in kilometres (e.g. \code{"E4596N2472"} for a 1 km cell and
+#' \code{"E459N247"} for a 10 km cell). The grid is aligned to absolute
+#' multiples of the cell size, so codes are stable across runs and countries.
+#' This replaces the obsolete \code{EEA_mreza} shapefiles.
+#'
+#' @param country Character. Biologer country code: "rs", "me", "ba" or "hr".
+#' @param cell_km Numeric. Grid cell size in kilometres. Default is 1.
+#'
+#' @return An \code{sf} data frame with a \code{cellcode} column, in EPSG:4326.
+#'
+#' @export
+#'
+#' @examples
+#' \dontrun{
+#' # 10x10 km grid for Serbia
+#' grid_rs <- get_grid("rs", cell_km = 10)
+#' }
+get_grid <- function(country = "hr", cell_km = 1) {
+  if (!is.numeric(cell_km) || length(cell_km) != 1L || is.na(cell_km) || cell_km <= 0) {
+    stop("cell_km must be a positive number.", call. = FALSE)
+  }
+
+  country_laea <- terra::project(get_country_polygon(country = country), "EPSG:3035")
+
+  cell_m <- cell_km * 1000
+  bounds <- terra::ext(country_laea)
+
+  # Align the grid to absolute multiples of the cell size so that cell codes
+  # are stable across runs and countries (terra does not snap by itself)
+  aligned_ext <- c(
+    floor(bounds[1] / cell_m) * cell_m,
+    ceiling(bounds[2] / cell_m) * cell_m,
+    floor(bounds[3] / cell_m) * cell_m,
+    ceiling(bounds[4] / cell_m) * cell_m
+  )
+
+  grid_raster <- terra::rast(ext = aligned_ext, res = cell_m, crs = "EPSG:3035")
+  grid_poly <- terra::as.polygons(grid_raster, values = FALSE)
+
+  # Keep only the cells intersecting the country. Full squares are retained
+  # (instead of clipping geometries), so each cell code equals the true
+  # south-west corner of the cell and the geometry stays simple polygons.
+  rel <- terra::relate(grid_poly, country_laea, relation = "intersects")
+  keep <- if (is.matrix(rel)) rowSums(rel) > 0 else rel
+  grid_cells <- grid_poly[keep]
+
+  if (nrow(grid_cells) == 0) {
+    stop("Grid generation produced no cells; check the country border.", call. = FALSE)
+  }
+
+  # EEA-style cell codes from the south-west corner of each cell. Cells are
+  # numbered row-major from the north-west corner of the aligned raster, so
+  # the code can be derived directly from the original cell index (this also
+  # avoids sf::st_coordinates(), whose L1/L2 layer conventions vary by sf
+  # version and geometry class).
+  idx <- which(keep)
+  ncols <- terra::ncol(grid_raster)
+  nrows <- terra::nrow(grid_raster)
+  cell_row <- (idx - 1L) %/% ncols
+  cell_col <- (idx - 1L) %% ncols
+  cx <- aligned_ext[1] + cell_col * cell_m
+  cy <- aligned_ext[3] + (nrows - 1L - cell_row) * cell_m
+  grid_cells$cellcode <- sprintf("E%dN%d", round(cx / cell_m), round(cy / cell_m))
+
+  grid_sf <- sf::st_as_sf(grid_cells)
+  sf::st_transform(grid_sf, 4326)
 }
 
 #' Extract Localized Species Name from a Multilingual String

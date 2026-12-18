@@ -2,13 +2,17 @@
 % Please edit documentation in R/05_biologer.R
 \name{plot_hr}
 \alias{plot_hr}
-\title{Plot RH_2018 Shapefile}
+\title{Plot Country Borders (Deprecated Alias)}
 \usage{
-plot_hr()
+plot_hr(country = "hr")
+}
+\arguments{
+\item{country}{Character. Biologer country code: "rs", "me", "ba" or "hr".}
 }
 \value{
-A ggplot object showing the RH_2018 map.
+A ggplot object showing the country map.
 }
 \description{
-Loads and plots the RH_2018 shapefile included in the package.
+Deprecated alias for \code{\link{plot_country}}. Kept for backward
+compatibility; please use \code{plot_country()} instead.
 }
