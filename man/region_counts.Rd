@@ -5,7 +5,7 @@
 \title{Count Observations Per Administrative Region}
 \usage{
 region_counts(
-  fill = "taxon.name",
+  fill = "scientificName",
   df,
   selected_regions = NULL,
   country = "hr",
@@ -13,7 +13,7 @@ region_counts(
 )
 }
 \arguments{
-\item{fill}{Column name to group and count rows by. Default is "taxon.name".}
+\item{fill}{Column name to group and count rows by. Default is "scientificName".}
 
 \item{df}{A dataframe containing decimalLongitude and decimalLatitude columns.}
 

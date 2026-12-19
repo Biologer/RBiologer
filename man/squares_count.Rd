@@ -5,7 +5,7 @@
 \title{Count Observations per Grid Square}
 \usage{
 squares_count(
-  fill = "taxon.name",
+  fill = "scientificName",
   grid_type = c("1km", "10km"),
   square_id = NULL,
   df,
@@ -13,7 +13,7 @@ squares_count(
 )
 }
 \arguments{
-\item{fill}{Character. Column name to group and count rows by. Default is \code{"taxon.name"}.
+\item{fill}{Character. Column name to group and count rows by. Default is \code{"scientificName"}.
 If you set \code{fill = "none"}, it won't group by any column and will count total
 observations per square.}
 
@@ -44,7 +44,7 @@ Counts the number of observations that fall within each grid square (1×1 km or 
 \dontrun{
 # Example data with 2 observations:
 obs <- data.frame(
-  taxon.name = c("Species A", "Species B"),
+  scientificName = c("Species A", "Species B"),
   decimalLongitude = c(16.0, 15.5),
   decimalLatitude = c(45.8, 45.9)
 )
@@ -52,7 +52,7 @@ obs <- data.frame(
 # Count how many observations of each taxon fall into each 10km square
 # that you specify:
 grid_counts <- squares_count(
-  fill      = "taxon.name",
+  fill      = "scientificName",
   grid_type = "10km",
   square_id = c("E459N247", "E460N244"),
   df        = obs
@@ -60,7 +60,7 @@ grid_counts <- squares_count(
 
 # If you want to count all squares in the 1km grid, do:
 all_1km_counts <- squares_count(
-  fill      = "taxon.name",
+  fill      = "scientificName",
   grid_type = "1km",
   square_id = NULL, # all squares
   df        = obs

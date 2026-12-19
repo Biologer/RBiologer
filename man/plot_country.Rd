@@ -8,8 +8,7 @@ plot_country(country = "hr")
 }
 \arguments{
 \item{country}{Character. Biologer country code: "rs", "me", "ba" or "hr".
-Default is "hr" for backward compatibility with the old Croatia-only
-\code{plot_hr()}.}
+Default is "hr".}
 }
 \value{
 A ggplot object showing the country map.

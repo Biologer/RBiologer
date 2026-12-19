@@ -5,7 +5,7 @@
 \title{Plot Observations Within a Polygon}
 \usage{
 plot_polygon(
-  fill = "taxon.name",
+  fill = "scientificName",
   shape = NULL,
   polygon_coords,
   df,
@@ -30,7 +30,7 @@ plot_polygon(
 )
 }
 \arguments{
-\item{fill}{Column name for coloring points. Default is "taxon.name".}
+\item{fill}{Column name for coloring points. Default is "scientificName".}
 
 \item{shape}{Column name for point shapes. Default is NULL (no shapes).}
 

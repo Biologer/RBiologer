@@ -10,7 +10,7 @@ subset_biologer(df = NULL, ...)
 \item{df}{A dataframe to subset. Defaults to the result of \code{open_data()} if NULL.}
 
 \item{...}{Named arguments specifying column names and the values to subset by.
-For example: \code{sex = "value"}, \code{taxon.name = "value"}, or
+For example: \code{sex = "value"}, \code{scientificName = "value"}, or
 \code{taxon.id = c("value1", "value2")}.}
 }
 \value{

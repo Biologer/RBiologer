@@ -363,7 +363,7 @@ filter_data_by_license <- function(data = NULL, verbose = FALSE) {
 #'
 #' @param df A dataframe to subset. Defaults to the result of `open_data()` if NULL.
 #' @param ... Named arguments specifying column names and the values to subset by.
-#'            For example: `sex = "value"`, `taxon.name = "value"`, or
+#'            For example: `sex = "value"`, `scientificName = "value"`, or
 #'            `taxon.id = c("value1", "value2")`.
 #' @return A subsetted dataframe.
 #' @export
@@ -386,13 +386,9 @@ subset_biologer <- function(df = NULL, ...) {
   subset_df <- df
   for (col in names(conditions)) {
     values <- conditions[[col]]
-    if (length(values) > 1) {
-      # Use `%in%` for multiple values
-      subset_df <- subset_df[subset_df[[col]] %in% values, ]
-    } else {
-      # Use `==` for single value
-      subset_df <- subset_df[subset_df[[col]] == values, ]
-    }
+    # `%in%` works for both single and multiple values and, unlike `==`,
+    # never produces NA results when the column contains missing values
+    subset_df <- subset_df[subset_df[[col]] %in% values, ]
   }
 
   # Return the subsetted dataframe
@@ -409,8 +405,7 @@ subset_biologer <- function(df = NULL, ...) {
 #' \code{RH_2018.shp} file that was previously shipped with the package.
 #'
 #' @param country Character. Biologer country code: "rs", "me", "ba" or "hr".
-#'   Default is "hr" for backward compatibility with the old Croatia-only
-#'   \code{plot_hr()}.
+#'   Default is "hr".
 #'
 #' @return A ggplot object showing the country map.
 #' @export
@@ -425,21 +420,6 @@ plot_country <- function(country = "hr") {
 }
 
 
-#' Plot Country Borders (Deprecated Alias)
-#'
-#' Deprecated alias for \code{\link{plot_country}}. Kept for backward
-#' compatibility; please use \code{plot_country()} instead.
-#'
-#' @param country Character. Biologer country code: "rs", "me", "ba" or "hr".
-#'
-#' @return A ggplot object showing the country map.
-#' @export
-plot_hr <- function(country = "hr") {
-  .Deprecated("plot_country", package = "RBiologer")
-  plot_country(country = country)
-}
-
-
 #' Plot Administrative Regions of a Country
 #'
 #' Downloads sub-national administrative boundaries (županije in Croatia,
@@ -450,7 +430,7 @@ plot_hr <- function(country = "hr") {
 #' country border is shown as a single region.
 #'
 #' @param country Character. Biologer country code: "rs", "me", "ba" or "hr".
-#'   Default is "hr" for backward compatibility.
+#'   Default is "hr".
 #' @param level Integer or NULL. NUTS level to plot (e.g. 3 for Croatian
 #'   županije and Serbian districts, 2 for planning statistical regions).
 #'   \code{NULL} selects the finest available level.
@@ -475,38 +455,31 @@ plot_region <- function(country = "hr", level = NULL) {
 }
 
 
-#' Plot Administrative Region Map (Deprecated Alias)
+#' Plot Biologer Species Observations on a Map
 #'
-#' Deprecated alias for \code{\link{plot_region}}. Kept for backward
-#' compatibility; please use \code{plot_region()} instead.
-#'
-#' @param country Character. Biologer country code: "rs", "me", "ba" or "hr".
-#' @param level Integer or NULL. NUTS level to plot.
-#'
-#' @return A ggplot object showing the administrative region map.
-#' @export
-plot_zupanija <- function(country = "hr", level = NULL) {
-  .Deprecated("plot_region", package = "RBiologer")
-  plot_region(country = country, level = level)
-}
-
-
-#' Plot Biologer Observations on a Map
-#'
-#' Plots latitude and longitude of observations from the Biologer dataframe (`df`) on
+#' Plots latitude and longitude of observations from the Biologer dataframe (`data`) on
 #' country borders or administrative regions downloaded online from Eurostat GISCO.
+#' Points are colored by species (the 'scientificName' column). If `species` is
+#' given, only observations of those species are plotted.
+#' Observations falling outside the selected map layer (e.g. mis-georeferenced
+#' outliers from other continents) are removed before plotting. If more than
+#' \code{max_points} observations remain, they are aggregated into grid
+#' squares (by default 10 x 10 km) colored by observation count, to keep the
+#' plot responsive for large datasets.
 #'
-#' @param fill Column name to use for coloring points. Default is "taxon.name".
+#' @param species Character vector of species names ('scientificName' values)
+#'   to plot. If NULL (default), all species in `data` are plotted.
 #' @param shape Column name to use for point shapes. Default is NULL (no shapes).
 #' @param layer Map layer to use: "rh" or "country" for country borders, or
 #'   "zupanije" or "regions" for sub-national administrative regions (županije,
 #'   statistical regions, districts...). Layers are downloaded online from the
 #'   Eurostat GISCO service via \pkg{giscoR}.
-#' @param df A dataframe containing Biologer data with decimalLongitude and decimalLatitude columns.
+#' @param data A dataframe containing Biologer data with decimalLongitude and decimalLatitude columns.
 #' @param title Plot title. Default is NULL (no title).
 #' @param x_axis_label X-axis label. Default is NULL (no label).
 #' @param y_axis_label Y-axis label. Default is NULL (no label).
-#' @param legend_fill_title Title for the fill legend. Default is NULL (no title).
+#' @param legend_fill_title Title for the species legend. Default is NULL
+#'   (the legend is titled "Species").
 #' @param legend_shape_title Title for the shape legend. Default is NULL (no title).
 #' @param dot_size Size of the points. Default is 2.
 #' @param layer_fill_color Fill color for the map layer. Default is "lightblue".
@@ -518,10 +491,20 @@ plot_zupanija <- function(country = "hr", level = NULL) {
 #' @param region_level Integer or NULL. NUTS level of the administrative
 #'   regions to use when \code{layer} is "zupanije"/"regions". \code{NULL}
 #'   selects the finest available level.
+#' @param max_points Integer. Maximum number of observations to plot as
+#'   individual points. If more observations remain after clipping, the
+#'   behaviour controlled by \code{aggregate} applies. Default is 5000.
+#' @param aggregate Logical. If \code{TRUE} (default) and more than
+#'   \code{max_points} observations remain, they are aggregated into grid
+#'   squares of \code{cell_size} meters and plotted colored by observation
+#'   count (the \code{shape} argument is ignored). If \code{FALSE}, the
+#'   function stops with an informative message instead.
+#' @param cell_size Numeric. Size in meters of the aggregation grid squares
+#'   (default 10000, i.e. 10 x 10 km).
 #'
 #' @return A ggplot object showing observations on the selected map layer.
 #' @export
-plot_biologer <- function(fill = "taxon.name", shape = NULL, layer = "rh", df,
+plot_biologer_species <- function(species = NULL, shape = NULL, layer = "rh", data,
                           title = NULL, x_axis_label = NULL, y_axis_label = NULL,
                           legend_fill_title = NULL, legend_shape_title = NULL,
                           dot_size = 2,
@@ -530,10 +513,32 @@ plot_biologer <- function(fill = "taxon.name", shape = NULL, layer = "rh", df,
                           layer_border_width = 0.5,
                           palette = "viridis",
                           country = "hr",
-                          region_level = NULL) {
+                          region_level = NULL,
+                          max_points = 5000,
+                          aggregate = TRUE,
+                          cell_size = 10000) {
   # Remove rows with missing coordinates
-  df <- df[!is.na(df$decimalLatitude) & !is.na(df$decimalLongitude), ]
-  message(nrow(df), " rows remain after removing rows with missing latitude or longitude.")
+  data <- data[!is.na(data$decimalLatitude) & !is.na(data$decimalLongitude), , drop = FALSE]
+  message(nrow(data), " rows remain after removing rows with missing latitude or longitude.")
+
+  # Fail early with a clear message instead of producing an empty plot
+  if (nrow(data) == 0) {
+    stop("No observations with complete coordinates remain after filtering. ",
+         "Check that the dataframe contains 'decimalLatitude' and ",
+         "'decimalLongitude' columns with non-missing values.", call. = FALSE)
+  }
+
+  # Subset to the requested species, if any
+  if (!is.null(species)) {
+    data <- subset_biologer(data, scientificName = species)
+    message(nrow(data), " observations remain for the requested species.")
+    if (nrow(data) == 0) {
+      stop("No observations remain for the requested species: ",
+           paste(species, collapse = ", "),
+           ". Check the 'species' spelling against the 'scientificName' ",
+           "column values.", call. = FALSE)
+    }
+  }
 
   # Load the selected map layer (downloaded online from Eurostat GISCO)
   map_layer <- NULL
@@ -550,7 +555,7 @@ plot_biologer <- function(fill = "taxon.name", shape = NULL, layer = "rh", df,
 
   # Convert the Biologer data to an sf object
   df_sf <- sf::st_as_sf(
-    df,
+    data,
     coords = c("decimalLongitude", "decimalLatitude"),
     crs = 4326,
     remove = FALSE
@@ -559,47 +564,138 @@ plot_biologer <- function(fill = "taxon.name", shape = NULL, layer = "rh", df,
   # Transform Biologer data to match the CRS of the map layer
   df_sf <- sf::st_transform(df_sf, crs = sf::st_crs(map_layer))
 
-  # Generate a dynamic palette if needed
-  unique_fill_values <- unique(df_sf[[fill]])
-  if (is.character(palette) && !is.null(names(palette))) {
-    # Custom palette provided
-    if (!all(unique_fill_values %in% names(palette))) {
-      missing_values <- setdiff(unique_fill_values, names(palette))
-      stop("The custom palette is missing colors for: ", paste(missing_values, collapse = ", "))
-    }
-    colors <- palette
-  } else if (is.character(palette) && length(palette) == 1) {
-    # Predefined palette
-    color_count <- length(unique_fill_values)
-    if (palette == "viridis") {
-      colors <- viridis::viridis(color_count)
-    } else if (palette == "plasma") {
-      colors <- viridis::plasma(color_count)
-    } else if (palette == "rainbow") {
-      colors <- rainbow(color_count)
-    } else {
-      colors <- scales::hue_pal()(color_count)
-    }
-    names(colors) <- unique_fill_values
-  } else {
-    stop("Invalid palette. Use a predefined palette name or a named list of colors.")
+  # Clip observations to the selected map layer so that points outside the
+  # country/regions (e.g. mis-georeferenced outliers from other continents)
+  # are not plotted. First a fast bounding-box filter, then a precise
+  # point-in-polygon check against the layer geometry.
+  layer_union <- sf::st_union(map_layer)
+  bbox <- sf::st_bbox(layer_union)
+  coords <- sf::st_coordinates(df_sf)
+  n_before_clip <- nrow(df_sf)
+  inside_bbox <- coords[, "X"] >= bbox["xmin"] & coords[, "X"] <= bbox["xmax"] &
+                 coords[, "Y"] >= bbox["ymin"] & coords[, "Y"] <= bbox["ymax"]
+  keep_idx <- which(inside_bbox)
+  df_sf <- df_sf[keep_idx, , drop = FALSE]
+  if (nrow(df_sf) > 0) {
+    inside_poly <- lengths(sf::st_within(df_sf, layer_union, sparse = TRUE)) > 0
+    keep_idx <- keep_idx[inside_poly]
+    df_sf <- df_sf[inside_poly, , drop = FALSE]
+  }
+  # Keep the original (WGS84) rows in sync with the clipped sf object; the
+  # WGS84 coordinates are needed later when aggregating into grid squares
+  data <- data[keep_idx, , drop = FALSE]
+  message(nrow(df_sf), " of ", n_before_clip,
+          " observations fall inside the selected map layer.")
+  if (nrow(df_sf) == 0) {
+    stop("No observations fall inside the selected map layer. ",
+         "Check the 'country' and 'layer' arguments, and the coordinate ",
+         "values in data.", call. = FALSE)
   }
 
-  # Build the ggplot
-  p <- ggplot() +
-    geom_sf(
-      data = map_layer,
-      fill = layer_fill_color,
-      color = layer_border_color,
-      linewidth = layer_border_width
-    ) +
-    geom_sf(
-      data = df_sf,
-      aes(color = .data[[fill]], shape = if (is.null(shape)) NULL else .data[[shape]]),
-      size = dot_size
-    ) +
-    scale_color_manual(values = colors) +
-    theme_minimal()
+  # Decide how to draw the observations. Individual points are fine for
+  # small datasets, but tens of thousands of geom_sf points are slow and
+  # memory hungry, so large datasets are aggregated into grid squares.
+  if (nrow(data) > max_points) {
+    if (!aggregate) {
+      stop("More than max_points = ", max_points, " observations remain ",
+           "inside the map layer. Set aggregate = TRUE to plot them as ",
+           cell_size / 1000, " x ", cell_size / 1000, " km squares instead, ",
+           "or increase max_points.", call. = FALSE)
+    }
+    message("Too many observations to plot individually (max_points = ",
+            max_points, "). Plotting ", nrow(data), " observations aggregated ",
+            "into ", cell_size / 1000, " x ", cell_size / 1000,
+            " km squares colored by observation count. The 'shape' ",
+            "argument is ignored in this mode.")
+
+    # Snap the WGS84 coordinates to the grid and count observations per cell
+    agg <- add_utm_centroid(
+      data.table::as.data.table(data),
+      cell_size = cell_size
+    )
+    counts <- data.table::as.data.table(agg)[
+      , .(count = .N), by = .(mgrs10k_centroid_lon, mgrs10k_centroid_lat)
+    ]
+
+    # Plot one square marker per occupied cell, colored by count
+    cells_sf <- sf::st_as_sf(
+      counts,
+      coords = c("mgrs10k_centroid_lon", "mgrs10k_centroid_lat"),
+      crs = 4326
+    )
+    cells_sf <- sf::st_transform(cells_sf, crs = sf::st_crs(map_layer))
+
+    legend_title <- if (is.null(legend_fill_title)) "Observations" else legend_fill_title
+    p <- ggplot() +
+      geom_sf(
+        data = map_layer,
+        fill = layer_fill_color,
+        color = layer_border_color,
+        linewidth = layer_border_width
+      ) +
+      geom_sf(data = cells_sf, aes(fill = count), shape = 22, size = dot_size * 2) +
+      ggplot2::scale_fill_viridis_c(name = legend_title) +
+      theme_minimal()
+    aggregated <- TRUE
+  } else {
+    aggregated <- FALSE
+
+    # Validate the columns so the error points at the user's input rather
+    # than deep inside ggplot2
+    if (!"scientificName" %in% names(data)) {
+      stop("Column 'scientificName' not found in data. ",
+           "Available columns: ", paste(utils::head(names(data), 20), collapse = ", "),
+           call. = FALSE)
+    }
+    if (!is.null(shape) && !shape %in% names(data)) {
+      stop("Column '", shape, "' (the 'shape' argument) not found in data.",
+           call. = FALSE)
+    }
+
+    # Generate a dynamic palette if needed
+    unique_fill_values <- unique(df_sf[["scientificName"]])
+    if (is.character(palette) && !is.null(names(palette))) {
+      # Custom palette provided
+      if (!all(unique_fill_values %in% names(palette))) {
+        missing_values <- setdiff(unique_fill_values, names(palette))
+        stop("The custom palette is missing colors for: ", paste(missing_values, collapse = ", "))
+      }
+      colors <- palette
+    } else if (is.character(palette) && length(palette) == 1) {
+      # Predefined palette
+      color_count <- length(unique_fill_values)
+      if (palette == "viridis") {
+        colors <- viridis::viridis(color_count)
+      } else if (palette == "plasma") {
+        colors <- viridis::plasma(color_count)
+      } else if (palette == "rainbow") {
+        colors <- rainbow(color_count)
+      } else {
+        colors <- scales::hue_pal()(color_count)
+      }
+      names(colors) <- unique_fill_values
+    } else {
+      stop("Invalid palette. Use a predefined palette name or a named list of colors.")
+    }
+
+    # Build the ggplot
+    species_legend <- if (is.null(legend_fill_title)) "Species" else legend_fill_title
+    p <- ggplot() +
+      geom_sf(
+        data = map_layer,
+        fill = layer_fill_color,
+        color = layer_border_color,
+        linewidth = layer_border_width
+      ) +
+      geom_sf(
+        data = df_sf,
+        aes(color = .data[["scientificName"]],
+            shape = if (is.null(shape)) NULL else .data[[shape]]),
+        size = dot_size
+      ) +
+      scale_color_manual(name = species_legend, values = colors) +
+      theme_minimal()
+  }
 
   # Add custom title and axis labels
   if (!is.null(title)) {
@@ -612,11 +708,8 @@ plot_biologer <- function(fill = "taxon.name", shape = NULL, layer = "rh", df,
     p <- p + ylab(y_axis_label)
   }
 
-  # Customize the legends if titles are provided
-  if (!is.null(legend_fill_title)) {
-    p <- p + scale_color_manual(name = legend_fill_title, values = colors)
-  }
-  if (!is.null(legend_shape_title)) {
+  # Customize the shape legend if a title is provided
+  if (!aggregated && !is.null(legend_shape_title)) {
     p <- p + scale_shape_discrete(name = legend_shape_title)
   }
 
@@ -633,7 +726,7 @@ plot_biologer <- function(fill = "taxon.name", shape = NULL, layer = "rh", df,
 #' package. For Montenegro, where GISCO publishes no sub-national units, the
 #' whole country is treated as a single region.
 #'
-#' @param fill Column name to group and count rows by. Default is "taxon.name".
+#' @param fill Column name to group and count rows by. Default is "scientificName".
 #' @param df A dataframe containing decimalLongitude and decimalLatitude columns.
 #' @param selected_regions Optional vector of region names to filter by.
 #'   Default is NULL (all regions).
@@ -645,7 +738,7 @@ plot_biologer <- function(fill = "taxon.name", shape = NULL, layer = "rh", df,
 #'
 #' @return A dataframe with counts for each region and a TOTAL row.
 #' @export
-region_counts <- function(fill = "taxon.name", df, selected_regions = NULL,
+region_counts <- function(fill = "scientificName", df, selected_regions = NULL,
                           country = "hr", level = NULL) {
   # Remove rows with missing coordinates
   df <- df[!is.na(df$decimalLatitude) & !is.na(df$decimalLongitude), ]
@@ -701,30 +794,6 @@ region_counts <- function(fill = "taxon.name", df, selected_regions = NULL,
 }
 
 
-#' Count Observations Per Region (Deprecated Alias)
-#'
-#' Deprecated alias for \code{\link{region_counts}}. Kept for backward
-#' compatibility; please use \code{region_counts()} instead.
-#'
-#' @param fill Column name to group and count rows by. Default is "taxon.name".
-#' @param df A dataframe containing decimalLongitude and decimalLatitude columns.
-#' @param selected_zupanije Optional vector of region names to filter by.
-#' @param country Character. Biologer country code ("rs", "me", "ba", "hr").
-#' @param level Integer or NULL. NUTS level of regions to use.
-#'
-#' @return A dataframe with counts for each region and a TOTAL row.
-#' @export
-zupanije_biologer <- function(fill = "taxon.name", df, selected_zupanije = NULL,
-                              country = "hr", level = NULL) {
-  .Deprecated("region_counts", package = "RBiologer")
-  region_counts(
-    fill = fill, df = df,
-    selected_regions = selected_zupanije,
-    country = country, level = level
-  )
-}
-
-
 #' Plot Biologer Observations Within Specific Administrative Regions
 #'
 #' Plots observations within one or more administrative regions (županije,
@@ -732,7 +801,7 @@ zupanije_biologer <- function(fill = "taxon.name", df, selected_zupanije = NULL,
 #' specifications. Regions are downloaded online from the Eurostat GISCO
 #' service via the \pkg{giscoR} package.
 #'
-#' @param fill Column name to use for coloring points. Default is "taxon.name".
+#' @param fill Column name to use for coloring points. Default is "scientificName".
 #' @param shape Column name to use for point shapes. Default is NULL (no shapes).
 #' @param regions Vector of region names to filter and plot.
 #' @param df A dataframe containing decimalLongitude and decimalLatitude columns.
@@ -753,7 +822,7 @@ zupanije_biologer <- function(fill = "taxon.name", df, selected_zupanije = NULL,
 #'
 #' @return A ggplot object showing observations for the specified regions.
 #' @export
-plot_regions <- function(fill = "taxon.name", shape = NULL, regions, df,
+plot_regions <- function(fill = "scientificName", shape = NULL, regions, df,
                           title = NULL, x_axis_label = NULL, y_axis_label = NULL,
                           legend_fill_title = NULL, legend_shape_title = NULL,
                           dot_size = 2,
@@ -852,24 +921,6 @@ plot_regions <- function(fill = "taxon.name", shape = NULL, regions, df,
   p
 }
 
-#' Plot Observations Within Specific Regions (Deprecated Alias)
-#'
-#' Deprecated alias for \code{\link{plot_regions}}. Kept for backward
-#' compatibility; please use \code{plot_regions()} instead.
-#'
-#' @param fill Column name to use for coloring points. Default is "taxon.name".
-#' @param shape Column name to use for point shapes. Default is NULL (no shapes).
-#' @param zupanija Vector of region names to filter and plot.
-#' @param df A dataframe containing decimalLongitude and decimalLatitude columns.
-#' @param ... Additional arguments passed to \code{plot_regions}.
-#'
-#' @return A ggplot object showing observations for the specified regions.
-#' @export
-plot_zupanije <- function(fill = "taxon.name", shape = NULL, zupanija, df, ...) {
-  .Deprecated("plot_regions", package = "RBiologer")
-  plot_regions(fill = fill, shape = shape, regions = zupanija, df = df, ...)
-}
-
 
 #################################### 3
 #' Plot Observations Within a Polygon
@@ -877,7 +928,7 @@ plot_zupanije <- function(fill = "taxon.name", shape = NULL, zupanija, df, ...) 
 #' This function plots observations within a user-defined polygon,
 #' providing both a detailed plot with observations and a location overview.
 #'
-#' @param fill Column name for coloring points. Default is "taxon.name".
+#' @param fill Column name for coloring points. Default is "scientificName".
 #' @param shape Column name for point shapes. Default is NULL (no shapes).
 #' @param polygon_coords A data frame or list of data frames defining polygon(s)
 #'   with decimalLongitude and decimalLatitude columns.
@@ -912,7 +963,7 @@ plot_zupanije <- function(fill = "taxon.name", shape = NULL, zupanija, df, ...) 
 #'   - `plot_with_points`: Plot showing the observations within the polygon.
 #'   - `polygon_location`: Plot showing only the polygon over the selected map layer.
 #' @export
-plot_polygon <- function(fill = "taxon.name",
+plot_polygon <- function(fill = "scientificName",
                          shape = NULL,
                          polygon_coords,
                          df,
@@ -1108,7 +1159,7 @@ plot_polygon <- function(fill = "taxon.name",
 #'
 #' Counts the number of observations that fall within each provided polygon.
 #'
-#' @param fill Column name to group and count rows by. Default is "taxon.name".
+#' @param fill Column name to group and count rows by. Default is "scientificName".
 #' @param polygon_coords A data frame or list of data frames defining polygon(s)
 #'   with decimalLongitude and decimalLatitude columns.
 #' @param polygon_names Optional vector of names for the polygons. If not
@@ -1118,7 +1169,7 @@ plot_polygon <- function(fill = "taxon.name",
 #'
 #' @return A dataframe with counts for each polygon and a TOTAL row.
 #' @export
-polygon_counts <- function(fill = "taxon.name", polygon_coords, polygon_names = NULL, df) {
+polygon_counts <- function(fill = "scientificName", polygon_coords, polygon_names = NULL, df) {
   # Remove rows with missing coordinates
   df <- df[!is.na(df$decimalLatitude) & !is.na(df$decimalLongitude), ]
   message(nrow(df), " rows remain after removing rows with missing latitude or longitude.")
@@ -1200,7 +1251,7 @@ polygon_counts <- function(fill = "taxon.name", polygon_coords, polygon_names = 
 #' a detailed plot with observations (if any fall within the squares) and a location overview
 #' of the selected squares.
 #'
-#' @param fill Column name for coloring points. Default is "taxon.name".
+#' @param fill Column name for coloring points. Default is "scientificName".
 #' @param shape Column name for point shapes. Default is NULL (no shapes). If provided, this
 #'   column must exist in \code{df}; otherwise shape aesthetics are omitted.
 #' @param grid_type Which grid layer to use: "1km" or "10km". Default is "1km".
@@ -1251,7 +1302,7 @@ polygon_counts <- function(fill = "taxon.name", polygon_coords, polygon_names = 
 #' \dontrun{
 #' # Example data
 #' my_data <- data.frame(
-#'   taxon.name = c("Species A", "Species B"),
+#'   scientificName = c("Species A", "Species B"),
 #'   decimalLongitude = c(16.0, 15.5),
 #'   decimalLatitude = c(45.8, 45.9),
 #'   shape_col  = c("Circle", "Triangle") # Example shape column
@@ -1259,7 +1310,7 @@ polygon_counts <- function(fill = "taxon.name", polygon_coords, polygon_names = 
 #'
 #' # Plot single 10×10 km square with shape
 #' single_10km <- plot_squares(
-#'   fill               = "taxon.name",
+#'   fill               = "scientificName",
 #'   shape              = "shape_col",
 #'   grid_type          = "10km",
 #'   square_id          = c("E459N248"),
@@ -1286,7 +1337,7 @@ polygon_counts <- function(fill = "taxon.name", polygon_coords, polygon_names = 
 #' single_10km$plot_with_points
 #' single_10km$square_location
 #' }
-plot_squares <- function(fill = "taxon.name",
+plot_squares <- function(fill = "scientificName",
                          shape = NULL,
                          grid_type = c("1km", "10km"),
                          square_id = NULL,
@@ -1515,7 +1566,7 @@ plot_squares <- function(fill = "taxon.name",
 #'
 #' Counts the number of observations that fall within each grid square (1×1 km or 10×10 km). Grids are generated programmatically (see \code{get_grid}) and clipped to the country borders, replacing the obsolete EEA shapefiles.
 #'
-#' @param fill Character. Column name to group and count rows by. Default is `"taxon.name"`.
+#' @param fill Character. Column name to group and count rows by. Default is `"scientificName"`.
 #'   If you set \code{fill = "none"}, it won't group by any column and will count total
 #'   observations per square.
 #' @param grid_type Which grid layer to use: `"1km"` or `"10km"`. Default is `"1km"`.
@@ -1540,7 +1591,7 @@ plot_squares <- function(fill = "taxon.name",
 #' \dontrun{
 #' # Example data with 2 observations:
 #' obs <- data.frame(
-#'   taxon.name = c("Species A", "Species B"),
+#'   scientificName = c("Species A", "Species B"),
 #'   decimalLongitude = c(16.0, 15.5),
 #'   decimalLatitude = c(45.8, 45.9)
 #' )
@@ -1548,7 +1599,7 @@ plot_squares <- function(fill = "taxon.name",
 #' # Count how many observations of each taxon fall into each 10km square
 #' # that you specify:
 #' grid_counts <- squares_count(
-#'   fill      = "taxon.name",
+#'   fill      = "scientificName",
 #'   grid_type = "10km",
 #'   square_id = c("E459N247", "E460N244"),
 #'   df        = obs
@@ -1556,7 +1607,7 @@ plot_squares <- function(fill = "taxon.name",
 #'
 #' # If you want to count all squares in the 1km grid, do:
 #' all_1km_counts <- squares_count(
-#'   fill      = "taxon.name",
+#'   fill      = "scientificName",
 #'   grid_type = "1km",
 #'   square_id = NULL, # all squares
 #'   df        = obs
@@ -1570,7 +1621,7 @@ plot_squares <- function(fill = "taxon.name",
 #'   df        = obs
 #' )
 #' }
-squares_count <- function(fill = "taxon.name",
+squares_count <- function(fill = "scientificName",
                           grid_type = c("1km", "10km"),
                           square_id = NULL,
                           df,

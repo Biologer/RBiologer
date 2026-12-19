@@ -5,7 +5,7 @@
 \title{Plot Biologer Observations Within Specific Administrative Regions}
 \usage{
 plot_regions(
-  fill = "taxon.name",
+  fill = "scientificName",
   shape = NULL,
   regions,
   df,
@@ -24,7 +24,7 @@ plot_regions(
 )
 }
 \arguments{
-\item{fill}{Column name to use for coloring points. Default is "taxon.name".}
+\item{fill}{Column name to use for coloring points. Default is "scientificName".}
 
 \item{shape}{Column name to use for point shapes. Default is NULL (no shapes).}
 

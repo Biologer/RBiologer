@@ -4,10 +4,15 @@
 \alias{polygon_counts}
 \title{Count Observations Per Polygon}
 \usage{
-polygon_counts(fill = "taxon.name", polygon_coords, polygon_names = NULL, df)
+polygon_counts(
+  fill = "scientificName",
+  polygon_coords,
+  polygon_names = NULL,
+  df
+)
 }
 \arguments{
-\item{fill}{Column name to group and count rows by. Default is "taxon.name".}
+\item{fill}{Column name to group and count rows by. Default is "scientificName".}
 
 \item{polygon_coords}{A data frame or list of data frames defining polygon(s)
 with decimalLongitude and decimalLatitude columns.}

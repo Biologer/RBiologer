@@ -8,7 +8,7 @@ plot_region(country = "hr", level = NULL)
 }
 \arguments{
 \item{country}{Character. Biologer country code: "rs", "me", "ba" or "hr".
-Default is "hr" for backward compatibility.}
+Default is "hr".}
 
 \item{level}{Integer or NULL. NUTS level to plot (e.g. 3 for Croatian
 županije and Serbian districts, 2 for planning statistical regions).

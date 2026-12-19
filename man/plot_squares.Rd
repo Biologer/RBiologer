@@ -5,7 +5,7 @@
 \title{Plot Observations Within EEA Grid Square(s)}
 \usage{
 plot_squares(
-  fill = "taxon.name",
+  fill = "scientificName",
   shape = NULL,
   grid_type = c("1km", "10km"),
   square_id = NULL,
@@ -31,7 +31,7 @@ plot_squares(
 )
 }
 \arguments{
-\item{fill}{Column name for coloring points. Default is "taxon.name".}
+\item{fill}{Column name for coloring points. Default is "scientificName".}
 
 \item{shape}{Column name for point shapes. Default is NULL (no shapes). If provided, this
 column must exist in \code{df}; otherwise shape aesthetics are omitted.}
@@ -109,7 +109,7 @@ of the selected squares.
 \dontrun{
 # Example data
 my_data <- data.frame(
-  taxon.name = c("Species A", "Species B"),
+  scientificName = c("Species A", "Species B"),
   decimalLongitude = c(16.0, 15.5),
   decimalLatitude = c(45.8, 45.9),
   shape_col  = c("Circle", "Triangle") # Example shape column
@@ -117,7 +117,7 @@ my_data <- data.frame(
 
 # Plot single 10×10 km square with shape
 single_10km <- plot_squares(
-  fill               = "taxon.name",
+  fill               = "scientificName",
   shape              = "shape_col",
   grid_type          = "10km",
   square_id          = c("E459N248"),
