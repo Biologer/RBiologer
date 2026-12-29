@@ -198,7 +198,9 @@ filter_data_by_license <- function(data = NULL, verbose = FALSE) {
   missing_cols <- setdiff(c("year", "month", "day"), names(data))
   if (length(missing_cols) > 0) {
     stop("filter_data_by_license() requires column(s): ",
-         paste(missing_cols, collapse = ", "), call. = FALSE)
+      paste(missing_cols, collapse = ", "),
+      call. = FALSE
+    )
   }
 
   # Part 1. Completely remove data with restricted license
@@ -210,10 +212,14 @@ filter_data_by_license <- function(data = NULL, verbose = FALSE) {
   }
   data <- data[get("dcterms:accessRights") != closed_access, ]
 
-  # Part 2. Get the polygon centroids for restricred data
-  idx_coarse <- which(
-    data$`dcterms:accessRights` == geographically_limited_access | data$restricted == TRUE
-  )
+  # Part 2. Get the polygon centroids for restricted data
+  is_limited_coords <- data[["dcterms:accessRights"]] %in% geographically_limited_access
+  is_restricted_flag <- if ("restricted" %in% names(data)) {
+    data$restricted %in% TRUE
+  } else {
+    rep(FALSE, nrow(data))
+  }
+  idx_coarse <- which(is_limited_coords | is_restricted_flag)
   if (length(idx_coarse) > 0) {
     if (verbose == TRUE) {
       message(paste0(
@@ -266,10 +272,12 @@ filter_data_by_license <- function(data = NULL, verbose = FALSE) {
       cell_size = 10000
     )
 
-    # Strip the coordinates
+    # Strip the coordinates. Round to 6 decimal places (~0.1 m precision at the
+    # equator) since the UTM-to-WGS84 round-trip produces long, noisy decimal
+    # tails that are meaningless at 10x10 km coarsening resolution.
     data[idx_coarse, `:=`(
-      decimalLongitude = coarsened_data$mgrs10k_centroid_lon,
-      decimalLatitude = coarsened_data$mgrs10k_centroid_lat,
+      decimalLongitude = round(coarsened_data$mgrs10k_centroid_lon, digits = 6),
+      decimalLatitude = round(coarsened_data$mgrs10k_centroid_lat, digits = 6),
       coordinateUncertaintyInMeters = coarse_uncertainty
     )]
 
@@ -505,18 +513,18 @@ plot_region <- function(country = "hr", level = NULL) {
 #' @return A ggplot object showing observations on the selected map layer.
 #' @export
 plot_biologer_species <- function(species = NULL, shape = NULL, layer = "rh", data,
-                          title = NULL, x_axis_label = NULL, y_axis_label = NULL,
-                          legend_fill_title = NULL, legend_shape_title = NULL,
-                          dot_size = 2,
-                          layer_fill_color = "lightblue",
-                          layer_border_color = "black",
-                          layer_border_width = 0.5,
-                          palette = "viridis",
-                          country = "hr",
-                          region_level = NULL,
-                          max_points = 5000,
-                          aggregate = TRUE,
-                          cell_size = 10000) {
+                                  title = NULL, x_axis_label = NULL, y_axis_label = NULL,
+                                  legend_fill_title = NULL, legend_shape_title = NULL,
+                                  dot_size = 2,
+                                  layer_fill_color = "lightblue",
+                                  layer_border_color = "black",
+                                  layer_border_width = 0.5,
+                                  palette = "viridis",
+                                  country = "hr",
+                                  region_level = NULL,
+                                  max_points = 5000,
+                                  aggregate = TRUE,
+                                  cell_size = 10000) {
   # Remove rows with missing coordinates
   data <- data[!is.na(data$decimalLatitude) & !is.na(data$decimalLongitude), , drop = FALSE]
   message(nrow(data), " rows remain after removing rows with missing latitude or longitude.")
@@ -524,8 +532,10 @@ plot_biologer_species <- function(species = NULL, shape = NULL, layer = "rh", da
   # Fail early with a clear message instead of producing an empty plot
   if (nrow(data) == 0) {
     stop("No observations with complete coordinates remain after filtering. ",
-         "Check that the dataframe contains 'decimalLatitude' and ",
-         "'decimalLongitude' columns with non-missing values.", call. = FALSE)
+      "Check that the dataframe contains 'decimalLatitude' and ",
+      "'decimalLongitude' columns with non-missing values.",
+      call. = FALSE
+    )
   }
 
   # Subset to the requested species, if any
@@ -534,9 +544,11 @@ plot_biologer_species <- function(species = NULL, shape = NULL, layer = "rh", da
     message(nrow(data), " observations remain for the requested species.")
     if (nrow(data) == 0) {
       stop("No observations remain for the requested species: ",
-           paste(species, collapse = ", "),
-           ". Check the 'species' spelling against the 'scientificName' ",
-           "column values.", call. = FALSE)
+        paste(species, collapse = ", "),
+        ". Check the 'species' spelling against the 'scientificName' ",
+        "column values.",
+        call. = FALSE
+      )
     }
   }
 
@@ -573,7 +585,7 @@ plot_biologer_species <- function(species = NULL, shape = NULL, layer = "rh", da
   coords <- sf::st_coordinates(df_sf)
   n_before_clip <- nrow(df_sf)
   inside_bbox <- coords[, "X"] >= bbox["xmin"] & coords[, "X"] <= bbox["xmax"] &
-                 coords[, "Y"] >= bbox["ymin"] & coords[, "Y"] <= bbox["ymax"]
+    coords[, "Y"] >= bbox["ymin"] & coords[, "Y"] <= bbox["ymax"]
   keep_idx <- which(inside_bbox)
   df_sf <- df_sf[keep_idx, , drop = FALSE]
   if (nrow(df_sf) > 0) {
@@ -584,12 +596,16 @@ plot_biologer_species <- function(species = NULL, shape = NULL, layer = "rh", da
   # Keep the original (WGS84) rows in sync with the clipped sf object; the
   # WGS84 coordinates are needed later when aggregating into grid squares
   data <- data[keep_idx, , drop = FALSE]
-  message(nrow(df_sf), " of ", n_before_clip,
-          " observations fall inside the selected map layer.")
+  message(
+    nrow(df_sf), " of ", n_before_clip,
+    " observations fall inside the selected map layer."
+  )
   if (nrow(df_sf) == 0) {
     stop("No observations fall inside the selected map layer. ",
-         "Check the 'country' and 'layer' arguments, and the coordinate ",
-         "values in data.", call. = FALSE)
+      "Check the 'country' and 'layer' arguments, and the coordinate ",
+      "values in data.",
+      call. = FALSE
+    )
   }
 
   # Decide how to draw the observations. Individual points are fine for
@@ -598,15 +614,19 @@ plot_biologer_species <- function(species = NULL, shape = NULL, layer = "rh", da
   if (nrow(data) > max_points) {
     if (!aggregate) {
       stop("More than max_points = ", max_points, " observations remain ",
-           "inside the map layer. Set aggregate = TRUE to plot them as ",
-           cell_size / 1000, " x ", cell_size / 1000, " km squares instead, ",
-           "or increase max_points.", call. = FALSE)
+        "inside the map layer. Set aggregate = TRUE to plot them as ",
+        cell_size / 1000, " x ", cell_size / 1000, " km squares instead, ",
+        "or increase max_points.",
+        call. = FALSE
+      )
     }
-    message("Too many observations to plot individually (max_points = ",
-            max_points, "). Plotting ", nrow(data), " observations aggregated ",
-            "into ", cell_size / 1000, " x ", cell_size / 1000,
-            " km squares colored by observation count. The 'shape' ",
-            "argument is ignored in this mode.")
+    message(
+      "Too many observations to plot individually (max_points = ",
+      max_points, "). Plotting ", nrow(data), " observations aggregated ",
+      "into ", cell_size / 1000, " x ", cell_size / 1000,
+      " km squares colored by observation count. The 'shape' ",
+      "argument is ignored in this mode."
+    )
 
     # Snap the WGS84 coordinates to the grid and count observations per cell
     agg <- add_utm_centroid(
@@ -614,7 +634,8 @@ plot_biologer_species <- function(species = NULL, shape = NULL, layer = "rh", da
       cell_size = cell_size
     )
     counts <- data.table::as.data.table(agg)[
-      , .(count = .N), by = .(mgrs10k_centroid_lon, mgrs10k_centroid_lat)
+      , .(count = .N),
+      by = .(mgrs10k_centroid_lon, mgrs10k_centroid_lat)
     ]
 
     # Plot one square marker per occupied cell, colored by count
@@ -644,12 +665,14 @@ plot_biologer_species <- function(species = NULL, shape = NULL, layer = "rh", da
     # than deep inside ggplot2
     if (!"scientificName" %in% names(data)) {
       stop("Column 'scientificName' not found in data. ",
-           "Available columns: ", paste(utils::head(names(data), 20), collapse = ", "),
-           call. = FALSE)
+        "Available columns: ", paste(utils::head(names(data), 20), collapse = ", "),
+        call. = FALSE
+      )
     }
     if (!is.null(shape) && !shape %in% names(data)) {
       stop("Column '", shape, "' (the 'shape' argument) not found in data.",
-           call. = FALSE)
+        call. = FALSE
+      )
     }
 
     # Generate a dynamic palette if needed
@@ -689,8 +712,10 @@ plot_biologer_species <- function(species = NULL, shape = NULL, layer = "rh", da
       ) +
       geom_sf(
         data = df_sf,
-        aes(color = .data[["scientificName"]],
-            shape = if (is.null(shape)) NULL else .data[[shape]]),
+        aes(
+          color = .data[["scientificName"]],
+          shape = if (is.null(shape)) NULL else .data[[shape]]
+        ),
         size = dot_size
       ) +
       scale_color_manual(name = species_legend, values = colors) +
@@ -823,15 +848,15 @@ region_counts <- function(fill = "scientificName", df, selected_regions = NULL,
 #' @return A ggplot object showing observations for the specified regions.
 #' @export
 plot_regions <- function(fill = "scientificName", shape = NULL, regions, df,
-                          title = NULL, x_axis_label = NULL, y_axis_label = NULL,
-                          legend_fill_title = NULL, legend_shape_title = NULL,
-                          dot_size = 2,
-                          layer_fill_color = "lightblue",
-                          layer_border_color = "black",
-                          layer_border_width = 0.5,
-                          palette = "viridis",
-                          country = "hr",
-                          level = NULL) {
+                         title = NULL, x_axis_label = NULL, y_axis_label = NULL,
+                         legend_fill_title = NULL, legend_shape_title = NULL,
+                         dot_size = 2,
+                         layer_fill_color = "lightblue",
+                         layer_border_color = "black",
+                         layer_border_width = 0.5,
+                         palette = "viridis",
+                         country = "hr",
+                         level = NULL) {
   # Remove rows with missing coordinates
   df <- df[!is.na(df$decimalLatitude) & !is.na(df$decimalLongitude), ]
   message(nrow(df), " rows remain after removing rows with missing latitude or longitude.")
@@ -1305,7 +1330,7 @@ polygon_counts <- function(fill = "scientificName", polygon_coords, polygon_name
 #'   scientificName = c("Species A", "Species B"),
 #'   decimalLongitude = c(16.0, 15.5),
 #'   decimalLatitude = c(45.8, 45.9),
-#'   shape_col  = c("Circle", "Triangle") # Example shape column
+#'   shape_col = c("Circle", "Triangle") # Example shape column
 #' )
 #'
 #' # Plot single 10×10 km square with shape
